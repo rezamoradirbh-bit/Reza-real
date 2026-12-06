@@ -1,0 +1,46 @@
+@import '@fontsource/vazirmatn/400.css';
+@import '@fontsource/vazirmatn/500.css';
+@import '@fontsource/vazirmatn/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+    overscroll-behavior-y: none;
+  }
+  body {
+    @apply bg-bg text-teal-50 font-sans antialiased;
+    background-image:
+      radial-gradient(ellipse at top, rgba(20, 184, 166, 0.08), transparent 50%),
+      radial-gradient(ellipse at bottom, rgba(6, 182, 212, 0.05), transparent 50%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
+  }
+  * {
+    @apply border-border;
+  }
+  button {
+    @apply active:scale-[0.97] transition-transform;
+  }
+  input, textarea, select {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-border rounded-2xl shadow-card;
+  }
+  .btn-primary {
+    @apply bg-primary-gradient text-white font-medium rounded-xl px-4 py-3 shadow-glow-sm;
+  }
+  .btn-ghost {
+    @apply bg-surface-2 text-teal-100 rounded-xl px-4 py-3;
+  }
+  .input {
+    @apply w-full bg-surface-2 border border-border rounded-xl px-4 py-3 text-teal-50 placeholder:text-muted focus:outline-none focus:border-primary focus:shadow-glow-sm transition;
+  }
+}
