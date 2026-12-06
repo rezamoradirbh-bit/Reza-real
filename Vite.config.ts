@@ -19,8 +19,8 @@ export default defineConfig({
         orientation: 'portrait',
         lang: 'fa',
         dir: 'rtl',
-        start_url: './',
-        scope: './',
+        start_url: '/Reza-real/',
+        scope: '/Reza-real/',
         icons: [
           {
             src: 'icon.svg',
