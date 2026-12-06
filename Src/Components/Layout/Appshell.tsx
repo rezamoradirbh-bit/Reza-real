@@ -1,0 +1,10 @@
+import BottomNav from './BottomNav';
+
+export default function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen pb-20">
+      <main className="max-w-md mx-auto px-4 pt-4">{children}</main>
+      <BottomNav />
+    </div>
+  );
+}
