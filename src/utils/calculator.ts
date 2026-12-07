@@ -72,3 +72,10 @@ export function getCardColor(price: number, estimated: number) {
   if (price > estimated * 1.1) return 'border-danger shadow-[0_0_15px_rgba(239,68,68,0.2)]'; // قرمز
   return 'border-success shadow-[0_0_15px_rgba(16,185,129,0.2)]'; // سبز
 }
+// اضافه کردن این تابع به انتهای فایل calculator.ts
+export function formatPrice(price: number): string {
+  if (!price) return '۰';
+  if (price >= 1000000000) return (price / 1000000000).toLocaleString('fa-IR') + ' میلیارد';
+  if (price >= 1000000) return (price / 1000000).toLocaleString('fa-IR') + ' میلیون';
+  return price.toLocaleString('fa-IR');
+}
