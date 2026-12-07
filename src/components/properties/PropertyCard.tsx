@@ -1,5 +1,6 @@
 import { Property } from '../../db/database';
-import { calculateEstimatedPrice, formatPrice, defaultCalcSettings } from '../../utils/calculator';
+import { calculateEstimatedPrice } from '../../utils/calculator';
+import { useCalcSettings } from '../../hooks/useCalcSettings';
 import { MapPin } from 'lucide-react';
 
 interface Props {
@@ -8,24 +9,33 @@ interface Props {
 }
 
 export default function PropertyCard({ property, onClick }: Props) {
-  // چون کارت‌ها کوچک هستند، از تنظیمات پیش‌فرض استفاده می‌کنیم تا سریع لود شوند. (برای دقت بیشتر باید از useCalcSettings استفاده کرد)
-  const estimated = calculateEstimatedPrice(property, defaultCalcSettings);
+  const calcSettings = useCalcSettings();
+  const estimated = calculateEstimatedPrice(property, calcSettings);
   
-  let ribbonColor = 'border-t-success border-r-success'; 
-  if (property.price <= estimated * 0.9) ribbonColor = 'border-t-gold border-r-gold';
-  else if (property.price > estimated * 1.1) ribbonColor = 'border-t-danger border-r-danger';
+  // تعیین رنگ روبان (قیمت)
+  let ribbonColor = 'bg-success'; // سبز
+  if (property.price <= estimated * 0.9) ribbonColor = 'bg-gold'; // طلایی
+  else if (property.price > estimated * 1.1) ribbonColor = 'bg-danger'; // قرمز
 
-  const bgRibbon = ribbonColor.includes('gold') ? '#d4af37' : ribbonColor.includes('success') ? '#10b981' : '#ef4444';
+  // رنگ‌بندی اختصاصی برای ۷ لوکیشن
+  const locationColors: Record<string, string> = {
+    'bahar-shomali': 'bg-blue-500',
+    'bahar-jonoubi': 'bg-purple-500',
+    'sazman-jonoub': 'bg-orange-500',
+    'sazman-markaz': 'bg-pink-500',
+    'sazman-shomali': 'bg-teal-500',
+    'jonoob-ferdos': 'bg-indigo-500',
+    'shomal-ferdos': 'bg-cyan-500',
+  };
+  const locColor = locationColors[property.location] || 'bg-gray-500';
 
   return (
-    <div onClick={onClick} className="relative aspect-[3/4] bg-surface overflow-hidden flex flex-col cursor-pointer">
+    <div onClick={onClick} className="relative aspect-[3/4] bg-surface overflow-hidden flex flex-col cursor-pointer border border-border/50">
       
-      {/* روبان رنگی */}
-      <div className="absolute top-0 right-0 z-20 w-0 h-0 border-t-[25px] border-r-[25px] border-t-transparent border-r-transparent" style={{ borderTopColor: 'transparent', borderRightColor: bgRibbon }}>
-        <span className="absolute top-[-22px] right-[-22px] rotate-45 text-white text-[7px] font-bold z-30 whitespace-nowrap">قیمت</span>
-      </div>
+      {/* روبان باریک پررنگ */}
+      <div className={`absolute top-0 left-0 w-full h-1.5 z-20 ${ribbonColor}`}></div>
 
-      {/* گالری عکس/ویدیو داخل کارت */}
+      {/* گالری عکس/ویدیو */}
       <div className="flex-1 overflow-x-auto snap-x snap-mandatory flex hide-scrollbar">
         {property.photos && property.photos.length > 0 ? (
           property.photos.map((media, idx) => (
@@ -42,12 +52,12 @@ export default function PropertyCard({ property, onClick }: Props) {
         )}
       </div>
 
-      {/* اطلاعات */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent pointer-events-none flex flex-col justify-end p-1.5">
-        <span className="text-primary font-bold text-[11px] mb-1">{formatPrice(property.price)}</span>
-        <span className="text-white text-[9px] font-medium">{property.area} متر • {property.bedrooms} خواب</span>
-        <span className="text-gray-400 text-[8px] flex items-center gap-0.5 mt-0.5">
-          <MapPin className="w-2.5 h-2.5" /> {property.location.replace('-', ' ')}
+      {/* اطلاعات پایین کارت */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent pointer-events-none flex flex-col justify-end p-2 pb-3">
+        <span className="text-white text-[10px] font-bold">{property.area} متر • {property.bedrooms} خواب</span>
+        <span className="text-gray-300 text-[8px] flex items-center gap-1 mt-0.5">
+          <span className={`w-2 h-2 rounded-full ${locColor}`}></span>
+          {property.location.replace('-', ' ')}
         </span>
       </div>
     </div>
