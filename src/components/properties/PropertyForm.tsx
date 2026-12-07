@@ -186,7 +186,7 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
           <label className="w-20 h-20 flex-shrink-0 bg-surface-2 border border-dashed border-muted rounded-lg flex flex-col items-center justify-center text-muted cursor-pointer">
             <Camera className="w-6 h-6 mb-1" />
             <span className="text-[10px]">افزودن عکس</span>
-            <input type="file" multiple accept="image/*" className="hidden" onChange={handleImageUpload} />
+            <input type="file" multiple accept="image/*,video/*" className="hidden" onChange={handleImageUpload} />
           </label>
         </div>
 
