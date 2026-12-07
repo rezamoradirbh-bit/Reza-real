@@ -3,10 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, Customer } from '../db/database';
 import CustomerCard from '../components/customers/CustomerCard';
 import CustomerForm from '../components/customers/CustomerForm';
+import CustomerDetails from '../components/customers/CustomerDetails'; // فایل جدید
 import { Plus, Search } from 'lucide-react';
 
 export default function Customers() {
   const [showForm, setShowForm] = useState(false);
+  const [showDetails, setShowDetails] = useState(false); // وضعیت جدید
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | undefined>(undefined);
   const [search, setSearch] = useState('');
 
@@ -22,8 +24,7 @@ export default function Customers() {
     } else {
       await db.customers.add({ ...data, createdAt: Date.now(), lastContactAt: Date.now() });
     }
-    setShowForm(false);
-    setSelectedCustomer(undefined);
+    setShowForm(false); setShowDetails(false); setSelectedCustomer(undefined);
   };
 
   return (
@@ -45,11 +46,21 @@ export default function Customers() {
           <div className="text-center text-muted mt-10">هیچ مشتری‌ای ثبت نشده است.</div>
         ) : (
           filtered.map(c => (
-            <CustomerCard key={c.id} customer={c} onClick={() => { setSelectedCustomer(c); setShowForm(true); }} />
+            <CustomerCard key={c.id} customer={c} onClick={() => { setSelectedCustomer(c); setShowDetails(true); }} />
           ))
         )}
       </div>
 
+      {/* نمایش جزئیات */}
+      {showDetails && selectedCustomer && (
+        <CustomerDetails 
+          customer={selectedCustomer} 
+          onClose={() => setShowDetails(false)} 
+          onEdit={() => { setShowDetails(false); setShowForm(true); }} 
+        />
+      )}
+
+      {/* فرم ویرایش/ثبت */}
       {showForm && (
         <CustomerForm initialData={selectedCustomer} onSave={handleSave} onCancel={() => { setShowForm(false); setSelectedCustomer(undefined); }} />
       )}
