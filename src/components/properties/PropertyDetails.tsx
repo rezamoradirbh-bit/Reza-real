@@ -5,15 +5,16 @@ import { isPropertyMatchingCustomer } from '../../utils/matcher';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCalcSettings } from '../../hooks/useCalcSettings';
 import EventForm from '../calendar/EventForm';
-import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users } from 'lucide-react';
+import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users, Trash2, XCircle, CheckCircle } from 'lucide-react';
 
 interface Props {
   property: Property;
   onClose: () => void;
   onEdit: () => void;
+  onStatusChange: (id: number, status: Property['status']) => void;
 }
 
-export default function PropertyDetails({ property, onClose, onEdit }: Props) {
+export default function PropertyDetails({ property, onClose, onEdit, onStatusChange }: Props) {
   const calcSettings = useCalcSettings();
   const estimated = calculateEstimatedPrice(property, calcSettings);
   const diff = estimated ? ((property.price - estimated) / estimated) * 100 : 0;
@@ -36,7 +37,7 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 bg-bg overflow-y-auto pb-24">
-      <div className="sticky top-0 bg-bg/90 backdrop-blur-md z-10 flex items-center justify-between p-4 border-b border-border">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-md z-10 flex items-center justify-between p-4 border-b border-border">
         <h2 className="font-bold text-lg">جزئیات فایل</h2>
         <button onClick={onClose} className="p-2 bg-surface-2 rounded-full"><X className="w-5 h-5" /></button>
       </div>
@@ -58,17 +59,32 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
       )}
 
       <div className="p-4 space-y-4">
-        <div className="card p-4 bg-surface-2">
+        {/* قیمت و ماشین حساب */}
+        <div className="card p-4 bg-surface-2 border border-primary/20">
           <div className="flex justify-between items-center mb-2">
             <span className="text-muted text-sm">قیمت مالک:</span>
             <span className="font-bold text-primary text-lg">{formatPrice(property.price)}</span>
           </div>
           <div className="flex justify-between items-center mb-2">
-            <span className="text-muted text-sm flex items-center gap-1"><Calculator className="w-4 h-4"/> قیمت ماشین‌حساب:</span>
+            <span className="text-muted text-sm flex items-center gap-1"><Calculator className="w-4 h-4"/> پیشنهاد سیستم:</span>
             <span className="font-bold text-teal-200">{formatPrice(estimated)}</span>
+          </div>
+          <div className="flex justify-between items-center border-t border-border pt-2 mt-2">
+            <span className="text-muted text-xs">اختلاف قیمت:</span>
+            <span className={`font-bold text-sm ${diff < -10 ? 'text-gold' : diff > 10 ? 'text-danger' : 'text-success'}`}>
+              {diff > 0 ? '+' : ''}{diff.toFixed(1)}%
+            </span>
           </div>
         </div>
 
+        {/* تغییر وضعیت */}
+        <div className="flex gap-2">
+          <button onClick={() => onStatusChange(property.id!, 'lost')} className="flex-1 bg-warning/10 text-warning py-2 text-xs rounded-lg border border-warning/30 flex justify-center items-center gap-1"><XCircle className="w-4 h-4"/> منصرف</button>
+          <button onClick={() => onStatusChange(property.id!, 'deleted')} className="flex-1 bg-danger/10 text-danger py-2 text-xs rounded-lg border border-danger/30 flex justify-center items-center gap-1"><Trash2 className="w-4 h-4"/> حذف</button>
+          <button onClick={() => onStatusChange(property.id!, 'done')} className="flex-1 bg-success/10 text-success py-2 text-xs rounded-lg border border-success/30 flex justify-center items-center gap-1"><CheckCircle className="w-4 h-4"/> انجام شد</button>
+        </div>
+
+        {/* مشتریان منطبق */}
         <div className="card p-4 border border-primary/30 bg-primary/5">
           <h3 className="font-bold text-primary mb-3 flex items-center gap-2">
             <Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)
@@ -81,15 +97,11 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
                     <div className="text-sm font-bold text-teal-50">{c.name}</div>
                     <div className="text-xs text-muted dir-ltr text-right">{c.phone}</div>
                   </div>
-                  <div className="flex gap-1">
-                    <a href={`tel:${c.phone}`} className="p-2 bg-primary/20 text-primary rounded-full"><Phone className="w-4 h-4" /></a>
-                  </div>
+                  <a href={`tel:${c.phone}`} className="p-2 bg-primary/20 text-primary rounded-full"><Phone className="w-4 h-4" /></a>
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="text-xs text-muted">مشتری منطبق یافت نشد.</p>
-          )}
+          ) : <p className="text-xs text-muted">مشتری منطبق یافت نشد.</p>}
         </div>
 
         <div className="card p-4">
@@ -103,25 +115,22 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
         </div>
 
         <div className="flex gap-2 overflow-x-auto py-2">
-          <a href={`tel:${property.ownerPhone}`} className="btn-primary flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
+          <a href={`tel:${property.ownerPhone}`} className="btn-primary flex-1 flex items-center justify-center gap-2 text-xs">
             <Phone className="w-4 h-4" /> تماس
           </a>
-          <button onClick={onEdit} className="btn-ghost flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
+          <button onClick={onEdit} className="btn-ghost flex-1 flex items-center justify-center gap-2 text-xs">
             <Edit className="w-4 h-4" /> ویرایش
           </button>
-          {/* اتصال دکمه اعلان به تقویم */}
-          <button onClick={() => setShowEventForm(true)} className="btn-ghost flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
+          <button onClick={() => setShowEventForm(true)} className="btn-ghost flex-1 flex items-center justify-center gap-2 text-xs">
             <Calendar className="w-4 h-4" /> یادآور
           </button>
         </div>
       </div>
 
-      {/* باز شدن فرم ثبت تقویم با عنوان پیش‌فرض فایل */}
       {showEventForm && (
         <EventForm 
           defaultTitle={`پیگیری فایل ${property.area} متری`}
-          linkedId={property.id}
-          linkedType="property"
+          linkedId={property.id} linkedType="property"
           onClose={() => setShowEventForm(false)} 
         />
       )}
