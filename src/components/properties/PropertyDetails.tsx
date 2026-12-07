@@ -1,6 +1,9 @@
-import { Property } from '../../db/database';
+import { Property, db } from '../../db/database';
 import { calculateEstimatedPrice, formatPrice } from '../../utils/calculator';
-import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check } from 'lucide-react';
+import { isPropertyMatchingCustomer } from '../../utils/matcher';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useCalcSettings } from '../../hooks/useCalcSettings';
+import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users } from 'lucide-react';
 
 interface Props {
   property: Property;
@@ -9,8 +12,14 @@ interface Props {
 }
 
 export default function PropertyDetails({ property, onClose, onEdit }: Props) {
-  const estimated = calculateEstimatedPrice(property);
+  const calcSettings = useCalcSettings();
+  const estimated = calculateEstimatedPrice(property, calcSettings);
   const diff = estimated ? ((property.price - estimated) / estimated) * 100 : 0;
+
+  const matchingCustomers = useLiveQuery(async () => {
+    const customers = await db.customers.toArray();
+    return customers.filter(c => isPropertyMatchingCustomer(property, c));
+  }, [property.id]) || [];
 
   const Row = ({ label, value }: { label: string, value: string | number | undefined }) => {
     if (!value) return null;
@@ -29,7 +38,6 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
         <button onClick={onClose} className="p-2 bg-surface-2 rounded-full"><X className="w-5 h-5" /></button>
       </div>
 
-      {/* گالری */}
       {property.photos && property.photos.length > 0 ? (
         <div className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar">
           {property.photos.map((media, idx) => (
@@ -47,7 +55,6 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
       )}
 
       <div className="p-4 space-y-4">
-        {/* بخش قیمت و ماشین حساب */}
         <div className="card p-4 bg-surface-2">
           <div className="flex justify-between items-center mb-2">
             <span className="text-muted text-sm">قیمت مالک:</span>
@@ -65,6 +72,31 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
           </div>
         </div>
 
+        {/* بخش مشتریان منطبق */}
+        <div className="card p-4 border border-primary/30 bg-primary/5">
+          <h3 className="font-bold text-primary mb-3 flex items-center gap-2">
+            <Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)
+          </h3>
+          {matchingCustomers.length > 0 ? (
+            <div className="space-y-2">
+              {matchingCustomers.map(c => (
+                <div key={c.id} className="flex justify-between items-center bg-surface-2 p-2 rounded-lg">
+                  <div>
+                    <div className="text-sm font-bold text-teal-50">{c.name}</div>
+                    <div className="text-xs text-muted dir-ltr text-right">{c.phone}</div>
+                  </div>
+                  <div className="flex gap-1">
+                    <a href={`tel:${c.phone}`} className="p-2 bg-primary/20 text-primary rounded-full"><Phone className="w-4 h-4" /></a>
+                    <a href={`sms:${c.phone}`} className="p-2 bg-surface-3 text-teal-50 rounded-full"><MessageSquare className="w-4 h-4" /></a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted">مشتری منطبق یافت نشد.</p>
+          )}
+        </div>
+
         {/* اطلاعات کامل */}
         <div className="card p-4">
           <h3 className="font-bold text-primary mb-2 border-b border-border pb-1">اطلاعات کامل</h3>
@@ -79,20 +111,7 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
           <Row label="طبقه" value={`${property.unitFloor} از ${property.totalFloors} طبقه`} />
           <Row label="واحد در طبقه" value={property.unitsPerFloor} />
           <Row label="وضعیت سکونت" value={property.occupancy === 'owner' ? 'مالک' : property.occupancy === 'tenant' ? 'مستاجر' : 'تخلیه'} />
-          
-          {property.occupancy === 'tenant' && property.tenant && (
-            <>
-              <Row label="نام مستاجر" value={property.tenant.name} />
-              <Row label="تلفن مستاجر" value={property.tenant.phone} />
-              <Row label="تاریخ تخلیه" value={property.tenant.vacateDate} />
-            </>
-          )}
-
           <Row label="بازسازی" value={property.renovation === 'clean' ? 'تمیز' : property.renovation === 'done' ? 'شده' : 'نشده'} />
-          <Row label="وضعیت لوکیشن" value={property.qualityLocation === 'good' ? 'خوب' : property.qualityLocation === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت نور" value={property.qualityLight === 'good' ? 'خوب' : property.qualityLight === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت نقشه" value={property.qualityMap === 'good' ? 'خوب' : property.qualityMap === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت مشاعات" value={property.qualityCommon === 'good' ? 'خوب' : property.qualityCommon === 'bad' ? 'بد' : 'متوسط'} />
           
           <div className="py-2">
             <span className="text-muted text-sm block mb-1">امکانات:</span>
@@ -104,12 +123,9 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
               })}
             </div>
           </div>
-          
-          <Row label="شرایط بازدید" value={property.visitConditions} />
           <Row label="توضیحات" value={property.description} />
         </div>
 
-        {/* دکمه‌های عملیات */}
         <div className="flex gap-2 overflow-x-auto py-2">
           <a href={`tel:${property.ownerPhone}`} className="btn-primary flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
             <Phone className="w-4 h-4" /> تماس
@@ -119,9 +135,6 @@ export default function PropertyDetails({ property, onClose, onEdit }: Props) {
           </a>
           <button onClick={onEdit} className="btn-ghost flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
             <Edit className="w-4 h-4" /> ویرایش
-          </button>
-          <button className="btn-ghost flex-1 flex items-center justify-center gap-2 min-w-[80px] text-xs">
-            <Calendar className="w-4 h-4" /> اعلان
           </button>
         </div>
       </div>
