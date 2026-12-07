@@ -1,9 +1,30 @@
-import { Property } from '../db/database';
+import { Property, getSetting } from '../db/database';
 
-// تنظیمات پیش‌فرض (در فاز ۵ به تنظیمات وصل می‌شود)
-export const defaultCalcSettings = {
+export interface CalcSettings {
   basePrices: {
-    'bahar-shomali': 150000000, // قیمت هر متر (تومان)
+    'bahar-shomali': number;
+    'bahar-jonoubi': number;
+    'sazman-jonoub': number;
+    'sazman-markaz': number;
+    'sazman-shomali': number;
+    'jonoob-ferdos': number;
+    'shomal-ferdos': number;
+  };
+  percentages: {
+    firstKeyDiscount: number;
+    ageDiscount: number;
+    renovDoneBonus: number;
+    renovNotDonePenalty: number;
+    qualityBad: number;
+    qualityGood: number;
+    missingAmenity: number;
+    firstFloorPenalty: number;
+  };
+}
+
+export const defaultCalcSettings: CalcSettings = {
+  basePrices: {
+    'bahar-shomali': 150000000,
     'bahar-jonoubi': 120000000,
     'sazman-jonoub': 100000000,
     'sazman-markaz': 110000000,
@@ -12,67 +33,57 @@ export const defaultCalcSettings = {
     'shomal-ferdos': 160000000,
   },
   percentages: {
-    firstKeyDiscount: 5, // ۵ درصد کسر برای کلید خورده
-    ageDiscount: 1,      // ۱ درصد کسر به ازای هر سال
-    renovDoneBonus: 10,  // ۱۰ درصد پاداش بازسازی
-    renovNotDonePenalty: 5, // ۵ درصد جریمه بازسازی نشده
-    qualityBad: 5,       // ۵ درصد جریمه وضعیت بد
-    qualityGood: 5,      // ۵ درصد پاداش وضعیت خوب
-    missingAmenity: 3,   // ۳ درصد جریمه برای هر امکانات نبود
-    firstFloorPenalty: 3 // ۳ درصد جریمه طبقه اول
+    firstKeyDiscount: 5,
+    ageDiscount: 1,
+    renovDoneBonus: 10,
+    renovNotDonePenalty: 5,
+    qualityBad: 5,
+    qualityGood: 5,
+    missingAmenity: 3,
+    firstFloorPenalty: 3
   }
 };
 
-export function calculateEstimatedPrice(p: Partial<Property>): number {
-  const s = defaultCalcSettings;
+export async function loadCalcSettings(): Promise<CalcSettings> {
+  const saved = await getSetting<CalcSettings>('calc_settings', defaultCalcSettings);
+  return { ...defaultCalcSettings, ...saved };
+}
+
+export function calculateEstimatedPrice(p: Partial<Property>, settings: CalcSettings = defaultCalcSettings): number {
   if (!p.location || !p.area) return 0;
 
-  const basePricePerMeter = s.basePrices[p.location] || 0;
+  const basePricePerMeter = settings.basePrices[p.location as keyof typeof settings.basePrices] || 0;
   let basePrice = basePricePerMeter * p.area;
   
   let totalPercent = 0;
 
-  // سن و کلید نخورده
   if (p.isFirstKey) {
-    // کلید نخورده: قیمت پایه می‌مونه (هیچ کسری بابت سن نمی‌خوره)
+    // کلید نخورده
   } else {
-    totalPercent -= s.percentages.firstKeyDiscount;
-    totalPercent -= (p.age || 0) * s.percentages.ageDiscount;
+    totalPercent -= settings.percentages.firstKeyDiscount;
+    totalPercent -= (p.age || 0) * settings.percentages.ageDiscount;
   }
 
-  // بازسازی
-  if (p.renovation === 'done') totalPercent += s.percentages.renovDoneBonus;
-  if (p.renovation === 'not-done') totalPercent -= s.percentages.renovNotDonePenalty;
+  if (p.renovation === 'done') totalPercent += settings.percentages.renovDoneBonus;
+  if (p.renovation === 'not-done') totalPercent -= settings.percentages.renovNotDonePenalty;
 
-  // وضعیت‌ها (بد = کسر، خوب = پاداش)
   const qualities = [p.qualityLocation, p.qualityLight, p.qualityMap, p.qualityCommon];
   qualities.forEach(q => {
-    if (q === 'bad') totalPercent -= s.percentages.qualityBad;
-    if (q === 'good') totalPercent += s.percentages.qualityGood;
+    if (q === 'bad') totalPercent -= settings.percentages.qualityBad;
+    if (q === 'good') totalPercent += settings.percentages.qualityGood;
   });
 
-  // امکانات (نبودش جریمه داره)
-  if (!p.amenities?.parking) totalPercent -= s.percentages.missingAmenity;
-  if (!p.amenities?.storage) totalPercent -= s.percentages.missingAmenity;
-  if (!p.amenities?.elevator) totalPercent -= s.percentages.missingAmenity;
-  if (!p.amenities?.balcony) totalPercent -= s.percentages.missingAmenity;
+  if (!p.amenities?.parking) totalPercent -= settings.percentages.missingAmenity;
+  if (!p.amenities?.storage) totalPercent -= settings.percentages.missingAmenity;
+  if (!p.amenities?.elevator) totalPercent -= settings.percentages.missingAmenity;
+  if (!p.amenities?.balcony) totalPercent -= settings.percentages.missingAmenity;
 
-  // طبقه اول
-  if (p.unitFloor === 1) totalPercent -= s.percentages.firstFloorPenalty;
+  if (p.unitFloor === 1) totalPercent -= settings.percentages.firstFloorPenalty;
 
-  // فرمول جمعی
   const finalPrice = basePrice * (1 + (totalPercent / 100));
   return Math.round(finalPrice);
 }
 
-// تعیین رنگ کارت
-export function getCardColor(price: number, estimated: number) {
-  if (!price || !estimated) return 'border-border';
-  if (price <= estimated * 0.9) return 'border-gold shadow-[0_0_15px_rgba(212,175,55,0.2)]'; // طلایی
-  if (price > estimated * 1.1) return 'border-danger shadow-[0_0_15px_rgba(239,68,68,0.2)]'; // قرمز
-  return 'border-success shadow-[0_0_15px_rgba(16,185,129,0.2)]'; // سبز
-}
-// اضافه کردن این تابع به انتهای فایل calculator.ts
 export function formatPrice(price: number): string {
   if (!price) return '۰';
   if (price >= 1000000000) return (price / 1000000000).toLocaleString('fa-IR') + ' میلیارد';
