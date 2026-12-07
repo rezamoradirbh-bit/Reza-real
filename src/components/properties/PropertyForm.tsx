@@ -3,6 +3,10 @@ import { Property } from '../../db/database';
 import { compressImage } from '../../utils/imageUtils';
 import { X, Camera, Check } from 'lucide-react';
 import { formatPrice } from '../../utils/calculator';
+import CalculatorModal from './CalculatorModal';
+import { Calculator } from 'lucide-react';
+
+const [showCalc, setShowCalc] = useState(false);
 
 interface Props {
   initialData?: Property;
@@ -150,6 +154,27 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
         </div>
 
         <SectionTitle title="قیمت و عکس" />
+<select className="input mb-2" value={formData.renovation} onChange={e => update('renovation', e.target.value)}>
+  <option value="clean">تمیز (بدون بازسازی)</option>
+  <option value="done">بازسازی شده</option>
+  <option value="not-done">بازسازی نشده</option>
+</select>
+
+<div className="flex gap-2">
+  <input 
+    className="input text-primary font-bold text-left flex-1" 
+    dir="ltr"
+    placeholder="قیمت کل (تومان)" 
+    type="text" 
+    value={formData.price ? formData.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") : ''} 
+    onChange={e => update('price', Number(e.target.value.replace(/,/g, '')))} 
+  />
+  <button type="button" onClick={() => setShowCalc(true)} className="bg-primary/20 text-primary border border-primary/50 px-3 rounded-xl flex items-center justify-center">
+    <Calculator className="w-5 h-5" />
+  </button>
+</div>
+
+{showCalc && <CalculatorModal onClose={() => setShowCalc(false)} onApply={(p) => update('price', p)} />}
         <select className="input" value={formData.renovation} onChange={e => update('renovation', e.target.value)}>
           <option value="clean">تمیز (بدون بازسازی)</option>
           <option value="done">بازسازی شده</option>
