@@ -100,6 +100,10 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
           </select>
           <input className="input" placeholder="سن بنا (سال)" type="number" value={formData.age || ''} onChange={e => update('age', Number(e.target.value))} />
           <input className="input" placeholder="طبقه واحد" type="number" value={formData.unitFloor || ''} onChange={e => update('unitFloor', Number(e.target.value))} />
+          
+          {/* فیلدهای جدید که اضافه شدند */}
+          <input className="input" placeholder="تعداد کل طبقات" type="number" value={formData.totalFloors || ''} onChange={e => update('totalFloors', Number(e.target.value))} />
+          <input className="input" placeholder="واحد در هر طبقه" type="number" value={formData.unitsPerFloor || ''} onChange={e => update('unitsPerFloor', Number(e.target.value))} />
         </div>
 
         <div className="flex gap-4 p-3 bg-surface-2 rounded-xl">
