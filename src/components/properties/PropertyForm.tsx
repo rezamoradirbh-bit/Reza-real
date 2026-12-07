@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Property } from '../../db/database';
 import { compressImage } from '../../utils/imageUtils';
 import { X, Camera, Check } from 'lucide-react';
+import { formatPrice } from '../../utils/calculator';
 
 interface Props {
   initialData?: Property;
@@ -154,8 +155,17 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
           <option value="done">بازسازی شده</option>
           <option value="not-done">بازسازی نشده</option>
         </select>
-        <input className="input text-primary font-bold" placeholder="قیمت کل (تومان)" type="number" value={formData.price || ''} onChange={e => update('price', Number(e.target.value))} />
-
+        <input 
+  className="input text-primary font-bold text-left" 
+  dir="ltr"
+  placeholder="قیمت کل (تومان)" 
+  type="text" 
+  value={formData.price ? formData.price.toLocaleString('en-US') : ''} 
+  onChange={e => {
+    const rawValue = e.target.value.replace(/,/g, '');
+    update('price', Number(rawValue));
+  }} 
+/>
         <div className="flex gap-2 overflow-x-auto py-2">
           {formData.photos?.map((p, i) => (
             <div key={i} className="relative w-20 h-20 flex-shrink-0">
