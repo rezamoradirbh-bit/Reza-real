@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Lock, KeyRound, Trash2, Calculator, Save } from 'lucide-react';
+import { Lock, KeyRound, Trash2, Calculator, ChevronLeft } from 'lucide-react';
 import { isPinEnabled, setPin, disablePin, setRecovery, getRecoveryQuestion, wipeAllData } from '../auth/pinStore';
 import { loadCalcSettings, defaultCalcSettings, CalcSettings } from '../utils/calculator';
 import { setSetting } from '../db/database';
+import CalculatorSettingsModal from '../components/CalculatorSettingsModal';
 
 export default function Settings() {
   const [pinOn, setPinOn] = useState(false);
@@ -14,6 +15,7 @@ export default function Settings() {
   const [confirmWipe, setConfirmWipe] = useState(false);
 
   const [calc, setCalc] = useState<CalcSettings>(defaultCalcSettings);
+  const [showCalcModal, setShowCalcModal] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -39,70 +41,31 @@ export default function Settings() {
     await setRecovery(recoveryQ, recoveryA); setSavedQ(recoveryQ); setRecoveryA(''); alert('ذخیره شد');
   };
 
-  const saveCalcSettings = async () => {
-    await setSetting('calc_settings', calc);
-    alert('تنظیمات ماشین حساب با موفقیت ذخیره شد.');
-  };
-
-  const updateBasePrice = (loc: string, val: number) => {
-    setCalc(prev => ({ ...prev, basePrices: { ...prev.basePrices, [loc]: val } }));
-  };
-
-  const updatePercent = (key: string, val: number) => {
-    setCalc(prev => ({ ...prev, percentages: { ...prev.percentages, [key]: val } }));
+  const handleSaveCalc = async (newSettings: CalcSettings) => {
+    await setSetting('calc_settings', newSettings);
+    setCalc(newSettings);
+    alert('تنظیمات ماشین حساب ذخیره شد.');
   };
 
   return (
     <div className="space-y-4 pb-20">
       <header className="pt-2"><h1 className="text-2xl font-bold bg-primary-gradient bg-clip-text text-transparent">تنظیمات</h1></header>
 
-      {/* ماشین حساب حرفه ای */}
-      <section className="card p-4 space-y-3">
-        <h2 className="font-semibold flex items-center gap-2 text-primary">
-          <Calculator className="w-5 h-5" /> ماشین حساب قیمت‌گذاری
-        </h2>
-        <p className="text-xs text-muted mb-2">قیمت پایه هر مترمربع در هر محله (تومان) را وارد کنید:</p>
-        
-        <div className="space-y-2">
-          {Object.entries(calc.basePrices).map(([loc, price]) => (
-            <div key={loc} className="flex items-center gap-2">
-              <span className="text-xs w-24">{loc.replace('-', ' ')}</span>
-              <input type="text" dir="ltr" className="input flex-1 text-left text-sm py-1" 
-                value={price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} 
-                onChange={e => updateBasePrice(loc, Number(e.target.value.replace(/,/g, '')))} />
+      {/* دکمه باز کردن ماشین حساب */}
+      <section className="card p-1">
+        <button onClick={() => setShowCalcModal(true)} className="w-full flex items-center justify-between p-3 active:bg-surface-2 rounded-xl transition">
+          <div className="flex items-center gap-3">
+            <div className="bg-primary/20 p-2 rounded-lg text-primary"><Calculator className="w-5 h-5" /></div>
+            <div className="text-right">
+              <h2 className="font-semibold text-teal-50">ماشین حساب قیمت‌گذاری</h2>
+              <p className="text-xs text-muted">تنظیم قیمت محله‌ها و درصدها</p>
             </div>
-          ))}
-        </div>
-
-        <h3 className="font-semibold text-sm mt-4 border-t border-border pt-2">درصدهای جریمه و پاداش</h3>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { label: 'کلید خورده', key: 'firstKeyDiscount' },
-            { label: 'هر سال سن', key: 'ageDiscount' },
-            { label: 'بازسازی شده', key: 'renovDoneBonus' },
-            { label: 'بازسازی نشده', key: 'renovNotDonePenalty' },
-            { label: 'وضعیت بد', key: 'qualityBad' },
-            { label: 'وضعیت خوب', key: 'qualityGood' },
-            { label: 'هر امکانات کسر', key: 'missingAmenity' },
-            { label: 'طبقه اول', key: 'firstFloorPenalty' },
-          ].map((p) => (
-            <div key={p.key} className="flex items-center justify-between bg-surface-2 p-2 rounded-lg">
-              <span className="text-xs text-muted">{p.label}</span>
-              <div className="flex items-center">
-                <input type="number" className="w-12 bg-bg border border-border rounded text-center text-sm py-1" 
-                  value={calc.percentages[p.key as keyof typeof calc.percentages]} 
-                  onChange={e => updatePercent(p.key, Number(e.target.value))} />
-                <span className="text-xs text-muted mr-1">%</span>
-              </div>
-            </div>
-          ))}
-        </div>
-        <button onClick={saveCalcSettings} className="btn-primary w-full mt-2 flex justify-center gap-2">
-          <Save className="w-4 h-4" /> ذخیره تنظیمات ماشین حساب
+          </div>
+          <ChevronLeft className="w-5 h-5 text-muted" />
         </button>
       </section>
 
-      {/* قفل اپ و بقیه تنظیمات */}
+      {/* قفل اپ */}
       <section className="card p-4 space-y-3">
         <h2 className="font-semibold flex items-center gap-2"><Lock className="w-4 h-4 text-primary" /> قفل اپ</h2>
         <div className="flex items-center justify-between">
@@ -139,6 +102,10 @@ export default function Settings() {
           </div>
         )}
       </section>
+
+      {showCalcModal && (
+        <CalculatorSettingsModal initialSettings={calc} onSave={handleSaveCalc} onClose={() => setShowCalcModal(false)} />
+      )}
     </div>
   );
 }
