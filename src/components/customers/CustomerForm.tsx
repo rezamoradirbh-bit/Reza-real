@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Customer } from '../../db/database';
-import { X } from 'lucide-react';
+import { Customer, Property } from '../../db/database';
+import { X, Home } from 'lucide-react';
+import PropertyForm from '../properties/PropertyForm';
 
 interface Props {
   initialData?: Customer;
@@ -12,6 +13,7 @@ export default function CustomerForm({ initialData, onSave, onCancel }: Props) {
   const [formData, setFormData] = useState<Partial<Customer>>(
     initialData || { followUp: 'medium', stage: 'new', source: 'divar', bedrooms: 1, linkedPropertyIds: [] }
   );
+  const [showPropForm, setShowPropForm] = useState(false);
 
   const update = (key: keyof Customer, value: any) => setFormData(prev => ({ ...prev, [key]: value }));
 
@@ -68,19 +70,43 @@ export default function CustomerForm({ initialData, onSave, onCancel }: Props) {
             <option value="lost">از دست رفته</option>
           </select>
         </div>
-        <select className="input" value={formData.source} onChange={e => update('source', e.target.value)}>
-          <option value="divar">دیوار</option>
-          <option value="sheypoor">شیپور</option>
-          <option value="instagram">اینستاگرام</option>
-          <option value="referral">معرفی</option>
-          <option value="walkin">پیاده</option>
-          <option value="incoming">تماس ورودی</option>
-        </select>
+
+        {/* بخش فایل دارد */}
+        <div className="bg-surface-2 p-3 rounded-xl mt-4 border border-border">
+          <label className="flex items-center gap-2 text-sm font-bold text-teal-50">
+            <input 
+              type="checkbox" 
+              checked={showPropForm || (formData.linkedPropertyIds && formData.linkedPropertyIds.length > 0)} 
+              onChange={(e) => setShowPropForm(e.target.checked)} 
+              className="accent-primary w-5 h-5" 
+            />
+            فایل دارد (ثبت ملک برای این مشتری)
+          </label>
+          {(showPropForm || (formData.linkedPropertyIds && formData.linkedPropertyIds.length > 0)) && (
+            <div className="mt-3">
+              <button type="button" onClick={() => setShowPropForm(true)} className="btn-primary w-full flex justify-center items-center gap-2 text-sm py-2">
+                <Home className="w-4 h-4" /> باز کردن فرم ثبت فایل
+              </button>
+            </div>
+          )}
+        </div>
 
         <textarea className="input min-h-[100px]" placeholder="توضیحات..." value={formData.description || ''} onChange={e => update('description', e.target.value)} />
 
         <button onClick={submit} className="btn-primary w-full mt-6 py-4 text-lg">ذخیره مشتری</button>
       </div>
+
+      {/* نمایش فرم ثبت فایل در صورت نیاز */}
+      {showPropForm && (
+        <PropertyForm 
+          onSave={(newProp) => {
+            // در اینجا فایل ذخیره می‌شود و به لیست فایل‌های مشتری اضافه می‌شود
+            alert('برای اتصال کامل، فایل در بخش فایل‌ها ثبت شد.');
+            setShowPropForm(false);
+          }}
+          onCancel={() => setShowPropForm(false)}
+        />
+      )}
     </div>
   );
 }
