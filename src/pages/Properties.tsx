@@ -11,7 +11,6 @@ export default function Properties() {
   const [showDetails, setShowDetails] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | undefined>(undefined);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
-  
   const [tab, setTab] = useState<'available' | 'lost' | 'deleted' | 'done'>('available');
   const [search, setSearch] = useState('');
 
@@ -31,6 +30,11 @@ export default function Properties() {
       await db.properties.add({ ...data, createdAt: Date.now(), updatedAt: Date.now(), lastActivityAt: Date.now() });
     }
     setShowForm(false); setShowDetails(false); setSelectedProperty(undefined);
+  };
+
+  const handleStatusChange = async (id: number, newStatus: Property['status']) => {
+    await db.properties.update(id, { status: newStatus, updatedAt: Date.now() });
+    setShowDetails(false);
   };
 
   const tabs = [
@@ -65,17 +69,21 @@ export default function Properties() {
         </div>
       )}
 
-      {/* گرید ۳تایی برای ۱۲ آیتم در صفحه */}
       <div className="grid grid-cols-3 gap-[2px] bg-border mt-1">
         {filtered.map(p => (
           <PropertyCard key={p.id} property={p} onClick={() => { setSelectedProperty(p); setShowDetails(true); }} />
         ))}
       </div>
 
-      {filtered.length === 0 && <div className="text-center text-muted mt-10 text-sm">هیچ فایلی در این بخش نیست.</div>}
+      {filtered.length === 0 && <div className="text-center text-muted mt-10 text-sm">فایلی وجود ندارد.</div>}
 
       {showDetails && selectedProperty && (
-        <PropertyDetails property={selectedProperty} onClose={() => setShowDetails(false)} onEdit={() => { setShowDetails(false); setShowForm(true); }} />
+        <PropertyDetails 
+          property={selectedProperty} 
+          onClose={() => setShowDetails(false)} 
+          onEdit={() => { setShowDetails(false); setShowForm(true); }}
+          onStatusChange={handleStatusChange}
+        />
       )}
 
       {showForm && (
