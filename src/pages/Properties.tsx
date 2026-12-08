@@ -14,14 +14,9 @@ export default function Properties() {
   const [tab, setTab] = useState<'available' | 'lost' | 'deleted' | 'done'>('available');
   const [search, setSearch] = useState('');
 
-  const properties = useLiveQuery(
-    () => db.properties.where('status').equals(tab).reverse().sortBy('createdAt'),
-    [tab]
-  ) || [];
+  const properties = useLiveQuery(() => db.properties.where('status').equals(tab).reverse().sortBy('createdAt'), [tab]) || [];
 
-  const filtered = properties.filter(p => 
-    p.ownerName.includes(search) || p.address.includes(search) || p.ownerPhone.includes(search)
-  );
+  const filtered = properties.filter(p => p.ownerName.includes(search) || p.address.includes(search) || p.ownerPhone.includes(search));
 
   const handleSave = async (data: Property) => {
     if (selectedProperty?.id) {
@@ -37,12 +32,7 @@ export default function Properties() {
     setShowDetails(false);
   };
 
-  const tabs = [
-    { id: 'available', label: 'موجود' },
-    { id: 'lost', label: 'منصرف' },
-    { id: 'deleted', label: 'حذف' },
-    { id: 'done', label: 'انجام‌شده' }
-  ] as const;
+  const tabs = [{ id: 'available', label: 'موجود' }, { id: 'lost', label: 'منصرف' }, { id: 'deleted', label: 'حذف' }, { id: 'done', label: 'انجام‌شده' }] as const;
 
   return (
     <div className="relative">
@@ -54,36 +44,25 @@ export default function Properties() {
         <button onClick={() => { setSelectedProperty(undefined); setShowForm(true); }} className="bg-primary p-2 rounded-full shadow-glow text-white">
           <Plus className="w-5 h-5" />
         </button>
-        <button onClick={() => setShowFilterMenu(!showFilterMenu)} className="p-2">
-          <MoreVertical className="w-6 h-6 text-teal-50" />
-        </button>
+        <button onClick={() => setShowFilterMenu(!showFilterMenu)} className="p-2"><MoreVertical className="w-6 h-6 text-teal-50" /></button>
       </header>
 
       {showFilterMenu && (
         <div className="absolute top-16 left-4 z-30 bg-surface-2 border border-border rounded-xl shadow-lg p-2 w-32 flex flex-col gap-1">
           {tabs.map(t => (
-            <button key={t.id} onClick={() => { setTab(t.id); setShowFilterMenu(false); }} className={`py-2 px-3 text-sm text-right rounded-lg ${tab === t.id ? 'bg-primary text-white' : 'text-muted hover:bg-surface-3'}`}>
-              {t.label}
-            </button>
+            <button key={t.id} onClick={() => { setTab(t.id); setShowFilterMenu(false); }} className={`py-2 px-3 text-sm text-right rounded-lg ${tab === t.id ? 'bg-primary text-white' : 'text-muted hover:bg-surface-3'}`}>{t.label}</button>
           ))}
         </div>
       )}
 
       <div className="grid grid-cols-3 gap-[2px] bg-border mt-1">
-        {filtered.map(p => (
-          <PropertyCard key={p.id} property={p} onClick={() => { setSelectedProperty(p); setShowDetails(true); }} />
-        ))}
+        {filtered.map(p => <PropertyCard key={p.id} property={p} onClick={() => { setSelectedProperty(p); setShowDetails(true); }} />)}
       </div>
 
       {filtered.length === 0 && <div className="text-center text-muted mt-10 text-sm">فایلی وجود ندارد.</div>}
 
       {showDetails && selectedProperty && (
-        <PropertyDetails 
-          property={selectedProperty} 
-          onClose={() => setShowDetails(false)} 
-          onEdit={() => { setShowDetails(false); setShowForm(true); }}
-          onStatusChange={handleStatusChange}
-        />
+        <PropertyDetails property={selectedProperty} onClose={() => setShowDetails(false)} onEdit={() => { setShowDetails(false); setShowForm(true); }} onStatusChange={handleStatusChange} />
       )}
 
       {showForm && (
