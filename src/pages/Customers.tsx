@@ -3,20 +3,19 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, Customer } from '../db/database';
 import CustomerCard from '../components/customers/CustomerCard';
 import CustomerForm from '../components/customers/CustomerForm';
-import CustomerDetails from '../components/customers/CustomerDetails'; // فایل جدید
+import CustomerDetails from '../components/customers/CustomerDetails';
+import EventForm from '../components/calendar/EventForm';
 import { Plus, Search } from 'lucide-react';
 
 export default function Customers() {
   const [showForm, setShowForm] = useState(false);
-  const [showDetails, setShowDetails] = useState(false); // وضعیت جدید
+  const [showDetails, setShowDetails] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | undefined>(undefined);
+  const [showEvent, setShowEvent] = useState(false);
   const [search, setSearch] = useState('');
 
   const customers = useLiveQuery(() => db.customers.reverse().sortBy('createdAt')) || [];
-
-  const filtered = customers.filter(c => 
-    c.name.includes(search) || c.phone.includes(search) || c.area.includes(search)
-  );
+  const filtered = customers.filter(c => c.name.includes(search) || c.phone.includes(search) || c.area.includes(search));
 
   const handleSave = async (data: Customer) => {
     if (selectedCustomer?.id) {
@@ -25,6 +24,20 @@ export default function Customers() {
       await db.customers.add({ ...data, createdAt: Date.now(), lastContactAt: Date.now() });
     }
     setShowForm(false); setShowDetails(false); setSelectedCustomer(undefined);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (confirm('آیا از حذف این مشتری مطمئن هستید؟')) {
+      await db.customers.delete(id);
+      setShowDetails(false);
+    }
+  };
+
+  const handleAction = (customer: Customer, action: string) => {
+    if (action === 'call') window.location.href = `tel:${customer.phone}`;
+    if (action === 'sms') window.location.href = `sms:${customer.phone}`;
+    if (action === 'event') { setSelectedCustomer(customer); setShowEvent(true); }
+    if (action === 'delete') handleDelete(customer.id!);
   };
 
   return (
@@ -46,23 +59,36 @@ export default function Customers() {
           <div className="text-center text-muted mt-10">هیچ مشتری‌ای ثبت نشده است.</div>
         ) : (
           filtered.map(c => (
-            <CustomerCard key={c.id} customer={c} onClick={() => { setSelectedCustomer(c); setShowDetails(true); }} />
+            <CustomerCard 
+              key={c.id} 
+              customer={c} 
+              onClick={() => { setSelectedCustomer(c); setShowDetails(true); }} 
+              onAction={(action) => handleAction(c, action)}
+            />
           ))
         )}
       </div>
 
-      {/* نمایش جزئیات */}
       {showDetails && selectedCustomer && (
         <CustomerDetails 
           customer={selectedCustomer} 
           onClose={() => setShowDetails(false)} 
           onEdit={() => { setShowDetails(false); setShowForm(true); }} 
+          onDelete={() => handleDelete(selectedCustomer.id!)}
         />
       )}
 
-      {/* فرم ویرایش/ثبت */}
       {showForm && (
         <CustomerForm initialData={selectedCustomer} onSave={handleSave} onCancel={() => { setShowForm(false); setSelectedCustomer(undefined); }} />
+      )}
+
+      {showEvent && selectedCustomer && (
+        <EventForm 
+          defaultTitle={`پیگیری مشتری ${selectedCustomer.name}`}
+          linkedId={selectedCustomer.id}
+          linkedType="customer"
+          onClose={() => setShowEvent(false)}
+        />
       )}
     </div>
   );
