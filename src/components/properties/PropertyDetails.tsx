@@ -5,8 +5,9 @@ import { isPropertyMatchingCustomer } from '../../utils/matcher';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCalcSettings } from '../../hooks/useCalcSettings';
 import EventForm from '../calendar/EventForm';
-import PropertyVisitForm from './PropertyVisitForm'; // فرم جدید
-import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck, Megaphone, Eye, Plus } from 'lucide-react';
+import PropertyVisitForm from './PropertyVisitForm';
+import VoiceRecorder from '../shared/VoiceRecorder';
+import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck, Megaphone, Eye, Plus, Mic } from 'lucide-react';
 
 interface Props {
   property: Property;
@@ -21,10 +22,11 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
   const diff = estimated ? ((property.price - estimated) / estimated) * 100 : 0;
   
   const [showEventForm, setShowEventForm] = useState(false);
-  const [showVisitForm, setShowVisitForm] = useState(false); // استیت فرم بازدید
+  const [showVisitForm, setShowVisitForm] = useState(false);
   const [smsTemplate, setSmsTemplate] = useState('');
   const [activeTab, setActiveTab] = useState<'info' | 'visits' | 'ads' | 'appraisal'>('info');
 
+  // هندل کردن دکمه برگشت گوشی
   useEffect(() => {
     window.history.pushState({ modal: true }, '');
     const handlePopState = () => onClose();
@@ -45,7 +47,7 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
   const handleShare = async () => {
     const text = `🏠 فایل املاک\n\n📍 موقعیت: ${property.location.replace('-', ' ')}\n📏 متراژ: ${property.area} متر\n🛏 خواب: ${property.bedrooms}\n💰 قیمت: ${formatPrice(property.price)}\n\n📝 توضیحات: ${property.description || 'ندارد'}`;
     if (navigator.share) await navigator.share({ title: 'مشخصات فایل', text });
-    else { navigator.clipboard.writeText(text); alert('کپی شد.'); }
+    else { navigator.clipboard.writeText(text); alert('متن کپی شد.'); }
   };
 
   const toggleAppraisal = async () => {
@@ -125,8 +127,8 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
         <div className="flex bg-surface-2 rounded-xl p-1 overflow-x-auto hide-scrollbar">
           {[
             { id: 'info', label: 'مشخصات' },
-            { id: 'visits', label: `بازدیدها (${visits.length})` },
-            { id: 'ads', label: `آگهی‌ها (${ads.length})` },
+            { id: 'visits', label: `بازدید (${visits.length})` },
+            { id: 'ads', label: `آگهی (${ads.length})` },
             { id: 'appraisal', label: 'کارشناسی' }
           ].map(t => (
             <button key={t.id} onClick={() => setActiveTab(t.id as any)} className={`flex-1 py-2 px-3 whitespace-nowrap text-xs font-bold rounded-lg transition ${activeTab === t.id ? 'bg-primary text-white shadow-glow-sm' : 'text-muted'}`}>
@@ -135,7 +137,6 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
           ))}
         </div>
 
-        {/* محتوای تب‌ها */}
         {activeTab === 'info' && (
           <>
             <div className="card p-4 border border-primary/30 bg-primary/5">
@@ -166,6 +167,34 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
               <Row label="بازسازی" value={property.renovation} />
               <Row label="شرایط بازدید" value={property.visitConditions} />
               <Row label="توضیحات" value={property.description} />
+            </div>
+
+            {/* بخش یادداشت صوتی */}
+            <div className="card p-4">
+              <h3 className="font-bold text-primary mb-2 border-b border-border pb-1 flex items-center gap-2"><Mic className="w-4 h-4"/> پیام‌های صوتی</h3>
+              
+              {/* لیست پیام‌های ذخیره شده */}
+              {property.voiceNotes && property.voiceNotes.length > 0 && (
+                <div className="space-y-2 mb-3">
+                  {property.voiceNotes.map((voice, idx) => (
+                    <div key={idx} className="bg-surface-2 p-2 rounded-lg flex items-center justify-between">
+                      <audio src={voice} controls className="w-full h-8" />
+                      <button onClick={async () => {
+                        const newNotes = property.voiceNotes!.filter((_, i) => i !== idx);
+                        await db.properties.update(property.id!, { voiceNotes: newNotes });
+                        window.location.reload();
+                      }} className="text-danger p-2 mr-2"><Trash2 className="w-4 h-4"/></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* کامپوننت ضبط صدا */}
+              <VoiceRecorder onSave={async (base64) => {
+                const newNotes = [...(property.voiceNotes || []), base64];
+                await db.properties.update(property.id!, { voiceNotes: newNotes });
+                window.location.reload();
+              }} />
             </div>
           </>
         )}
