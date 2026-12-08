@@ -37,6 +37,8 @@ export interface Property {
   status: PropertyStatus;
   createdAt: number;
   updatedAt: number;
+  isAppraised?: boolean;
+  appraisalDate?: string;
   lastActivityAt: number;
   daysOnMarket?: number;
 }
