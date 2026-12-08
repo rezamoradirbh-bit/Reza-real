@@ -5,7 +5,8 @@ import { isPropertyMatchingCustomer } from '../../utils/matcher';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCalcSettings } from '../../hooks/useCalcSettings';
 import EventForm from '../calendar/EventForm';
-import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck, Megaphone } from 'lucide-react';
+import PropertyVisitForm from './PropertyVisitForm'; // فرم جدید
+import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck, Megaphone, Eye, Plus } from 'lucide-react';
 
 interface Props {
   property: Property;
@@ -20,16 +21,15 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
   const diff = estimated ? ((property.price - estimated) / estimated) * 100 : 0;
   
   const [showEventForm, setShowEventForm] = useState(false);
+  const [showVisitForm, setShowVisitForm] = useState(false); // استیت فرم بازدید
   const [smsTemplate, setSmsTemplate] = useState('');
+  const [activeTab, setActiveTab] = useState<'info' | 'visits' | 'ads' | 'appraisal'>('info');
 
   useEffect(() => {
     window.history.pushState({ modal: true }, '');
     const handlePopState = () => onClose();
     window.addEventListener('popstate', handlePopState);
-    
-    // گرفتن متن پیامک از تنظیمات
     getSetting('sms_template_owner', 'سلام، برای پیگیری فایل شما تماس گرفتم.').then(setSmsTemplate);
-    
     return () => window.removeEventListener('popstate', handlePopState);
   }, [onClose]);
 
@@ -39,6 +39,8 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
   }, [property.id]) || [];
 
   const ads = useLiveQuery(() => db.ads.where('propertyId').equals(property.id!).toArray(), [property.id]) || [];
+  const visits = useLiveQuery(() => db.visits.where('propertyId').equals(property.id!).reverse().sortBy('date'), [property.id]) || [];
+  const allCustomers = useLiveQuery(() => db.customers.toArray(), []) || [];
 
   const handleShare = async () => {
     const text = `🏠 فایل املاک\n\n📍 موقعیت: ${property.location.replace('-', ' ')}\n📏 متراژ: ${property.area} متر\n🛏 خواب: ${property.bedrooms}\n💰 قیمت: ${formatPrice(property.price)}\n\n📝 توضیحات: ${property.description || 'ندارد'}`;
@@ -53,6 +55,14 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
 
   const addAd = async (site: string) => {
     await db.ads.add({ propertyId: property.id!, site: site as any, status: 'active', date: Date.now() });
+  };
+
+  const deleteAd = async (id: number) => {
+    if(confirm('این آگهی حذف شود؟')) await db.ads.delete(id);
+  };
+
+  const deleteVisit = async (id: number) => {
+    if(confirm('این بازدید حذف شود؟')) await db.visits.delete(id);
   };
 
   const sendSms = () => {
@@ -111,66 +121,108 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
           <button onClick={() => onStatusChange(property.id!, 'done')} className="flex-1 bg-success/10 text-success py-2 text-xs rounded-lg border border-success/30 flex justify-center items-center gap-1"><CheckCircle className="w-4 h-4"/> انجام شد</button>
         </div>
 
-        {/* بخش آگهی‌ها */}
-        <div className="card p-4">
-          <h3 className="font-bold text-primary mb-2 flex items-center gap-2"><Megaphone className="w-5 h-5"/> مدیریت آگهی‌ها</h3>
-          <div className="flex gap-2 mb-3">
-            <button onClick={() => addAd('divar')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ دیوار</button>
-            <button onClick={() => addAd('sheypoor')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ شیپور</button>
-            <button onClick={() => addAd('instagram')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ اینستا</button>
-          </div>
-          {ads.length > 0 ? ads.map(ad => (
-            <div key={ad.id} className="text-xs text-success flex justify-between border-b border-border/50 py-1">
-              <span>آگهی در {ad.site}</span>
-              <span>فعال</span>
-            </div>
-          )) : <p className="text-xs text-muted">هنوز آگهی ثبت نشده.</p>}
+        {/* تب‌ها */}
+        <div className="flex bg-surface-2 rounded-xl p-1 overflow-x-auto hide-scrollbar">
+          {[
+            { id: 'info', label: 'مشخصات' },
+            { id: 'visits', label: `بازدیدها (${visits.length})` },
+            { id: 'ads', label: `آگهی‌ها (${ads.length})` },
+            { id: 'appraisal', label: 'کارشناسی' }
+          ].map(t => (
+            <button key={t.id} onClick={() => setActiveTab(t.id as any)} className={`flex-1 py-2 px-3 whitespace-nowrap text-xs font-bold rounded-lg transition ${activeTab === t.id ? 'bg-primary text-white shadow-glow-sm' : 'text-muted'}`}>
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {/* مشتریان منطبق */}
-        <div className="card p-4 border border-primary/30 bg-primary/5">
-          <h3 className="font-bold text-primary mb-3 flex items-center gap-2"><Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)</h3>
-          {matchingCustomers.length > 0 ? (
-            <div className="space-y-2">
-              {matchingCustomers.map(c => (
-                <div key={c.id} className="flex justify-between items-center bg-surface-2 p-2 rounded-lg">
-                  <div className="text-sm font-bold text-teal-50">{c.name}</div>
-                  <a href={`tel:${c.phone}`} className="p-2 bg-primary/20 text-primary rounded-full"><Phone className="w-4 h-4" /></a>
+        {/* محتوای تب‌ها */}
+        {activeTab === 'info' && (
+          <>
+            <div className="card p-4 border border-primary/30 bg-primary/5">
+              <h3 className="font-bold text-primary mb-3 flex items-center gap-2"><Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)</h3>
+              {matchingCustomers.length > 0 ? (
+                <div className="space-y-2">
+                  {matchingCustomers.map(c => (
+                    <div key={c.id} className="flex justify-between items-center bg-surface-2 p-2 rounded-lg">
+                      <div className="text-sm font-bold text-teal-50">{c.name}</div>
+                      <a href={`tel:${c.phone}`} className="p-2 bg-primary/20 text-primary rounded-full"><Phone className="w-4 h-4" /></a>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : <p className="text-xs text-muted">موردی یافت نشد.</p>}
             </div>
-          ) : <p className="text-xs text-muted">موردی یافت نشد.</p>}
-        </div>
 
-        <div className="card p-4">
-          <div className="flex justify-between items-center mb-2 border-b border-border pb-1">
-            <h3 className="font-bold text-primary">اطلاعات کامل</h3>
-            <button onClick={toggleAppraisal} className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${property.isAppraised ? 'bg-success/20 text-success' : 'bg-surface-2 text-muted'}`}>
-              <ShieldCheck className="w-3 h-3" /> {property.isAppraised ? 'کارشناسی شده' : 'ثبت کارشناسی'}
+            <div className="card p-4">
+              <h3 className="font-bold text-primary mb-2 border-b border-border pb-1">اطلاعات کامل</h3>
+              <Row label="نوع فایل" value={property.fileType} />
+              <Row label="مالک" value={property.ownerName} />
+              <Row label="شماره تماس" value={property.ownerPhone} />
+              <Row label="آدرس" value={property.address} />
+              <Row label="متراژ" value={`${property.area} متر`} />
+              <Row label="خواب" value={`${property.bedrooms} خواب`} />
+              <Row label="سن بنا" value={property.isFirstKey ? 'کلید نخورده' : `${property.age} سال`} />
+              <Row label="طبقه" value={`${property.unitFloor} از ${property.totalFloors} طبقه`} />
+              <Row label="وضعیت سکونت" value={property.occupancy === 'owner' ? 'مالک' : property.occupancy === 'tenant' ? 'مستاجر' : 'تخلیه'} />
+              <Row label="بازسازی" value={property.renovation} />
+              <Row label="شرایط بازدید" value={property.visitConditions} />
+              <Row label="توضیحات" value={property.description} />
+            </div>
+          </>
+        )}
+
+        {activeTab === 'visits' && (
+          <div className="card p-4 space-y-3">
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-bold text-primary flex items-center gap-2"><Eye className="w-5 h-5" /> تاریخچه بازدیدها</h3>
+              <button onClick={() => setShowVisitForm(true)} className="bg-primary text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-1"><Plus className="w-3 h-3"/> ثبت بازدید</button>
+            </div>
+            {visits.length > 0 ? visits.map(v => {
+              const cust = allCustomers.find(c => c.id === v.customerId);
+              return (
+                <div key={v.id} className="flex justify-between items-start bg-surface-2 p-3 rounded-lg border border-border">
+                  <div>
+                    <div className="text-sm font-bold text-teal-50">{cust ? cust.name : 'ناشناس'}</div>
+                    <div className="text-xs text-muted mt-1">نتیجه: {v.result === 'interested' ? 'علاقه‌مند' : 'نپسندید'}</div>
+                    <div className="text-[10px] text-primary mt-1">{new Date(v.date).toLocaleDateString('fa-IR')}</div>
+                  </div>
+                  <button onClick={() => deleteVisit(v.id!)} className="text-danger p-1"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              )
+            }) : <p className="text-xs text-muted">هنوز بازدیدی ثبت نشده است.</p>}
+          </div>
+        )}
+
+        {activeTab === 'ads' && (
+          <div className="card p-4 space-y-3">
+            <h3 className="font-bold text-primary flex items-center gap-2"><Megaphone className="w-5 h-5" /> مدیریت آگهی‌ها</h3>
+            <div className="flex gap-2">
+              <button onClick={() => addAd('divar')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ دیوار</button>
+              <button onClick={() => addAd('sheypoor')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ شیپور</button>
+              <button onClick={() => addAd('instagram')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ اینستاگرام</button>
+            </div>
+            {ads.length > 0 ? ads.map(ad => (
+              <div key={ad.id} className="flex justify-between items-center bg-surface-2 p-2 rounded-lg text-sm border border-border">
+                <span className="text-success">آگهی در {ad.site}</span>
+                <button onClick={() => deleteAd(ad.id!)} className="text-danger p-1"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            )) : <p className="text-xs text-muted">هنوز آگهی ثبت نشده.</p>}
+          </div>
+        )}
+
+        {activeTab === 'appraisal' && (
+          <div className="card p-4 space-y-3 text-center">
+            <ShieldCheck className={`w-12 h-12 mx-auto ${property.isAppraised ? 'text-gold' : 'text-muted'}`} />
+            <h3 className="font-bold text-lg text-teal-50">{property.isAppraised ? 'این فایل کارشناسی شده است' : 'هنوز کارشناسی نشده است'}</h3>
+            {property.isAppraised && <p className="text-xs text-muted">تاریخ: {property.appraisalDate}</p>}
+            <button onClick={toggleAppraisal} className={`btn-primary w-full max-w-[200px] mx-auto mt-4 py-2 ${property.isAppraised ? 'bg-danger/80 shadow-none' : ''}`}>
+              {property.isAppraised ? 'لغو کارشناسی' : 'ثبت کارشناسی'}
             </button>
           </div>
-          
-          <Row label="نوع فایل" value={property.fileType} />
-          <Row label="مالک" value={property.ownerName} />
-          <Row label="شماره تماس" value={property.ownerPhone} />
-          <Row label="آدرس" value={property.address} />
-          <Row label="متراژ" value={`${property.area} متر`} />
-          <Row label="خواب" value={`${property.bedrooms} خواب`} />
-          <Row label="سن بنا" value={property.isFirstKey ? 'کلید نخورده' : `${property.age} سال`} />
-          <Row label="طبقه" value={`${property.unitFloor} از ${property.totalFloors} طبقه`} />
-          <Row label="واحد در طبقه" value={property.unitsPerFloor} />
-          <Row label="وضعیت سکونت" value={property.occupancy === 'owner' ? 'مالک' : property.occupancy === 'tenant' ? 'مستاجر' : 'تخلیه'} />
-          <Row label="بازسازی" value={property.renovation} />
-          <Row label="شرایط بازدید" value={property.visitConditions} />
-          <Row label="توضیحات" value={property.description} />
-        </div>
+        )}
 
         <div className="grid grid-cols-4 gap-2 py-2">
           <a href={`tel:${property.ownerPhone}`} className="btn-primary flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Phone className="w-4 h-4" /> تماس</a>
-          
-          {/* دکمه پیامک متصل به تنظیمات */}
           <button onClick={sendSms} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><MessageSquare className="w-4 h-4" /> پیامک</button>
-          
           <button onClick={handleShare} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Share2 className="w-4 h-4" /> کاتالوگ</button>
           <button onClick={() => setShowEventForm(true)} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Calendar className="w-4 h-4" /> یادآور</button>
         </div>
@@ -179,6 +231,7 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
       </div>
 
       {showEventForm && <EventForm defaultTitle={`پیگیری فایل ${property.area} متری`} linkedId={property.id} linkedType="property" onClose={() => setShowEventForm(false)} />}
+      {showVisitForm && <PropertyVisitForm propertyId={property.id!} onClose={() => setShowVisitForm(false)} />}
     </div>
   );
 }
