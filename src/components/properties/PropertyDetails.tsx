@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Property, db } from '../../db/database';
+import { Property, db, getSetting } from '../../db/database';
 import { calculateEstimatedPrice, formatPrice } from '../../utils/calculator';
 import { isPropertyMatchingCustomer } from '../../utils/matcher';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCalcSettings } from '../../hooks/useCalcSettings';
 import EventForm from '../calendar/EventForm';
-import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck } from 'lucide-react';
+import { X, Phone, MessageSquare, Edit, Calendar, Calculator, Check, Users, Trash2, XCircle, CheckCircle, Share2, ShieldCheck, Megaphone } from 'lucide-react';
 
 interface Props {
   property: Property;
@@ -18,13 +18,18 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
   const calcSettings = useCalcSettings();
   const estimated = calculateEstimatedPrice(property, calcSettings);
   const diff = estimated ? ((property.price - estimated) / estimated) * 100 : 0;
+  
   const [showEventForm, setShowEventForm] = useState(false);
+  const [smsTemplate, setSmsTemplate] = useState('');
 
-  // ۶. حل مشکل دکمه برگشت گوشی
   useEffect(() => {
     window.history.pushState({ modal: true }, '');
     const handlePopState = () => onClose();
     window.addEventListener('popstate', handlePopState);
+    
+    // گرفتن متن پیامک از تنظیمات
+    getSetting('sms_template_owner', 'سلام، برای پیگیری فایل شما تماس گرفتم.').then(setSmsTemplate);
+    
     return () => window.removeEventListener('popstate', handlePopState);
   }, [onClose]);
 
@@ -33,21 +38,26 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
     return customers.filter(c => isPropertyMatchingCustomer(property, c));
   }, [property.id]) || [];
 
-  // ۵. دکمه کاتالوگ (اشتراک‌گذاری)
+  const ads = useLiveQuery(() => db.ads.where('propertyId').equals(property.id!).toArray(), [property.id]) || [];
+
   const handleShare = async () => {
-    const text = `🏠 فایل جدید املاک\n\n📍 موقعیت: ${property.location.replace('-', ' ')}\n📏 متراژ: ${property.area} متر\n🛏 خواب: ${property.bedrooms}\n💰 قیمت: ${formatPrice(property.price)}\n\n📝 توضیحات: ${property.description || 'ندارد'}`;
-    if (navigator.share) {
-      await navigator.share({ title: 'مشخصات فایل', text });
-    } else {
-      navigator.clipboard.writeText(text);
-      alert('متن کاتالوگ کپی شد. می‌توانید در واتساپ ارسال کنید.');
-    }
+    const text = `🏠 فایل املاک\n\n📍 موقعیت: ${property.location.replace('-', ' ')}\n📏 متراژ: ${property.area} متر\n🛏 خواب: ${property.bedrooms}\n💰 قیمت: ${formatPrice(property.price)}\n\n📝 توضیحات: ${property.description || 'ندارد'}`;
+    if (navigator.share) await navigator.share({ title: 'مشخصات فایل', text });
+    else { navigator.clipboard.writeText(text); alert('کپی شد.'); }
   };
 
-  // ۷. تغییر وضعیت کارشناسی
   const toggleAppraisal = async () => {
     await db.properties.update(property.id!, { isAppraised: !property.isAppraised, appraisalDate: new Date().toLocaleDateString('fa-IR') });
-    window.location.reload(); // رفرش برای دیدن تغییر
+    window.location.reload();
+  };
+
+  const addAd = async (site: string) => {
+    await db.ads.add({ propertyId: property.id!, site: site as any, status: 'active', date: Date.now() });
+  };
+
+  const sendSms = () => {
+    const text = encodeURIComponent(`${smsTemplate}\n\nفایل: ${property.area} متری - ${formatPrice(property.price)}`);
+    window.location.href = `sms:${property.ownerPhone}?body=${text}`;
   };
 
   const Row = ({ label, value }: { label: string, value: string | number | undefined }) => {
@@ -95,17 +105,31 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
           </div>
         </div>
 
-        {/* دکمه‌های تغییر وضعیت */}
         <div className="flex gap-2">
           <button onClick={() => onStatusChange(property.id!, 'lost')} className="flex-1 bg-warning/10 text-warning py-2 text-xs rounded-lg border border-warning/30 flex justify-center items-center gap-1"><XCircle className="w-4 h-4"/> منصرف</button>
           <button onClick={() => onStatusChange(property.id!, 'deleted')} className="flex-1 bg-danger/10 text-danger py-2 text-xs rounded-lg border border-danger/30 flex justify-center items-center gap-1"><Trash2 className="w-4 h-4"/> حذف</button>
           <button onClick={() => onStatusChange(property.id!, 'done')} className="flex-1 bg-success/10 text-success py-2 text-xs rounded-lg border border-success/30 flex justify-center items-center gap-1"><CheckCircle className="w-4 h-4"/> انجام شد</button>
         </div>
 
+        {/* بخش آگهی‌ها */}
+        <div className="card p-4">
+          <h3 className="font-bold text-primary mb-2 flex items-center gap-2"><Megaphone className="w-5 h-5"/> مدیریت آگهی‌ها</h3>
+          <div className="flex gap-2 mb-3">
+            <button onClick={() => addAd('divar')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ دیوار</button>
+            <button onClick={() => addAd('sheypoor')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ شیپور</button>
+            <button onClick={() => addAd('instagram')} className="flex-1 bg-surface-2 py-2 rounded-lg text-xs text-teal-50 border border-border">+ اینستا</button>
+          </div>
+          {ads.length > 0 ? ads.map(ad => (
+            <div key={ad.id} className="text-xs text-success flex justify-between border-b border-border/50 py-1">
+              <span>آگهی در {ad.site}</span>
+              <span>فعال</span>
+            </div>
+          )) : <p className="text-xs text-muted">هنوز آگهی ثبت نشده.</p>}
+        </div>
+
+        {/* مشتریان منطبق */}
         <div className="card p-4 border border-primary/30 bg-primary/5">
-          <h3 className="font-bold text-primary mb-3 flex items-center gap-2">
-            <Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)
-          </h3>
+          <h3 className="font-bold text-primary mb-3 flex items-center gap-2"><Users className="w-5 h-5" /> مشتریان منطبق ({matchingCustomers.length} نفر)</h3>
           {matchingCustomers.length > 0 ? (
             <div className="space-y-2">
               {matchingCustomers.map(c => (
@@ -118,7 +142,6 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
           ) : <p className="text-xs text-muted">موردی یافت نشد.</p>}
         </div>
 
-        {/* ۲. تمام اطلاعات */}
         <div className="card p-4">
           <div className="flex justify-between items-center mb-2 border-b border-border pb-1">
             <h3 className="font-bold text-primary">اطلاعات کامل</h3>
@@ -127,7 +150,7 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
             </button>
           </div>
           
-          <Row label="نوع فایل" value={property.fileType === 'personal' ? 'شخصی' : property.fileType === 'investor' ? 'سرمایه‌گذار' : property.fileType === 'colleague' ? 'همکار' : 'سازنده'} />
+          <Row label="نوع فایل" value={property.fileType} />
           <Row label="مالک" value={property.ownerName} />
           <Row label="شماره تماس" value={property.ownerPhone} />
           <Row label="آدرس" value={property.address} />
@@ -137,58 +160,25 @@ export default function PropertyDetails({ property, onClose, onEdit, onStatusCha
           <Row label="طبقه" value={`${property.unitFloor} از ${property.totalFloors} طبقه`} />
           <Row label="واحد در طبقه" value={property.unitsPerFloor} />
           <Row label="وضعیت سکونت" value={property.occupancy === 'owner' ? 'مالک' : property.occupancy === 'tenant' ? 'مستاجر' : 'تخلیه'} />
-          
-          {property.occupancy === 'tenant' && property.tenant && (
-            <>
-              <Row label="نام مستاجر" value={property.tenant.name} />
-              <Row label="تلفن مستاجر" value={property.tenant.phone} />
-              <Row label="تاریخ تخلیه" value={property.tenant.vacateDate} />
-            </>
-          )}
-
-          <Row label="بازسازی" value={property.renovation === 'clean' ? 'تمیز' : property.renovation === 'done' ? 'شده' : 'نشده'} />
-          <Row label="وضعیت لوکیشن" value={property.qualityLocation === 'good' ? 'خوب' : property.qualityLocation === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت نور" value={property.qualityLight === 'good' ? 'خوب' : property.qualityLight === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت نقشه" value={property.qualityMap === 'good' ? 'خوب' : property.qualityMap === 'bad' ? 'بد' : 'متوسط'} />
-          <Row label="وضعیت مشاعات" value={property.qualityCommon === 'good' ? 'خوب' : property.qualityCommon === 'bad' ? 'بد' : 'متوسط'} />
+          <Row label="بازسازی" value={property.renovation} />
           <Row label="شرایط بازدید" value={property.visitConditions} />
           <Row label="توضیحات" value={property.description} />
-
-          <div className="py-2 mt-1">
-            <span className="text-muted text-sm block mb-1">امکانات:</span>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(property.amenities || {}).map(([key, val]) => {
-                if (!val) return null;
-                const labels: any = { parking: 'پارکینگ', storage: 'انباری', elevator: 'آسانسور', balcony: 'بالکن', patio: 'پاسیو' };
-                return <span key={key} className="bg-surface-2 px-2 py-1 rounded text-xs border border-border text-teal-50">{labels[key]}</span>
-              })}
-            </div>
-          </div>
         </div>
 
-        {/* ۴ و ۵. دکمه‌ها (پیامک و کاتالوگ برگشتند) */}
         <div className="grid grid-cols-4 gap-2 py-2">
-          <a href={`tel:${property.ownerPhone}`} className="btn-primary flex flex-col items-center justify-center py-2 text-[10px] gap-1">
-            <Phone className="w-4 h-4" /> تماس
-          </a>
-          <a href={`sms:${property.ownerPhone}`} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1">
-            <MessageSquare className="w-4 h-4" /> پیامک
-          </a>
-          <button onClick={handleShare} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1">
-            <Share2 className="w-4 h-4" /> کاتالوگ
-          </button>
-          <button onClick={() => setShowEventForm(true)} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1">
-            <Calendar className="w-4 h-4" /> یادآور
-          </button>
+          <a href={`tel:${property.ownerPhone}`} className="btn-primary flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Phone className="w-4 h-4" /> تماس</a>
+          
+          {/* دکمه پیامک متصل به تنظیمات */}
+          <button onClick={sendSms} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><MessageSquare className="w-4 h-4" /> پیامک</button>
+          
+          <button onClick={handleShare} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Share2 className="w-4 h-4" /> کاتالوگ</button>
+          <button onClick={() => setShowEventForm(true)} className="btn-ghost flex flex-col items-center justify-center py-2 text-[10px] gap-1"><Calendar className="w-4 h-4" /> یادآور</button>
         </div>
-        <button onClick={onEdit} className="btn-ghost w-full py-3 text-sm flex items-center justify-center gap-2">
-          <Edit className="w-4 h-4" /> ویرایش کامل فایل
-        </button>
+        
+        <button onClick={onEdit} className="btn-ghost w-full py-3 text-sm flex items-center justify-center gap-2"><Edit className="w-4 h-4" /> ویرایش کامل فایل</button>
       </div>
 
-      {showEventForm && (
-        <EventForm defaultTitle={`پیگیری فایل ${property.area} متری`} linkedId={property.id} linkedType="property" onClose={() => setShowEventForm(false)} />
-      )}
+      {showEventForm && <EventForm defaultTitle={`پیگیری فایل ${property.area} متری`} linkedId={property.id} linkedType="property" onClose={() => setShowEventForm(false)} />}
     </div>
   );
 }
