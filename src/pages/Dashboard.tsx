@@ -5,61 +5,67 @@ import { Building2, Users, Eye, PhoneCall, ShieldCheck, TrendingUp, Megaphone } 
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard() {
-  const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('week');
+  const [timeRange, setTimeRange] = useState<'week' | 'month'>('week');
 
+  // ۱. آمار کلی
   const stats = useLiveQuery(async () => {
     const properties = await db.properties.where('status').equals('available').count();
     const customers = await db.customers.count();
     const visits = await db.visits.count();
     const calls = await db.calls.count();
     const appraised = await db.properties.filter(p => p.isAppraised === true).count();
-    const ads = await db.ads.where('status').equals('active').count(); // آگهی‌های فعال
+    const ads = await db.ads.where('status').equals('active').count();
     return { properties, customers, visits, calls, appraised, ads };
   }, []) || { properties: 0, customers: 0, visits: 0, calls: 0, appraised: 0, ads: 0 };
 
-  // محاسبه داده‌های نمودار بر اساس بازه زمانی
+  // ۲. محاسبه نمودار ۷ روز اخیر (هماهنگ با دیتابیس)
   const chartData = useLiveQuery(async () => {
     const now = new Date();
-    let startDate = new Date();
+    const last7Days = [];
     
-    if (timeRange === 'week') startDate.setDate(now.getDate() - 7);
-    else if (timeRange === 'month') startDate.setMonth(now.getMonth() - 1);
-    else startDate.setFullYear(now.getFullYear() - 1);
-
-    const visits = await db.visits.where('date').above(startDate.getTime()).toArray();
-    
-    // گروه‌بندی ساده برای نمایش در نمودار
-    if (timeRange === 'week') {
-      const days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-      return days.map(day => {
-        const count = visits.filter(v => days[new Date(v.date).getDay()] === day).length;
-        return { name: day, تعداد: count };
+    // ساخت آرایه ۷ روز گذشته (از ۶ روز پیش تا امروز)
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      d.setHours(0, 0, 0, 0);
+      
+      // استفاده از Intl برای گرفتن نام روز به فارسی
+      const dayName = new Intl.DateTimeFormat('fa-IR', { weekday: 'narrow' }).format(d);
+      
+      last7Days.push({
+        timestamp: d.getTime(),
+        name: dayName,
+        بازدید: 0
       });
-    } else {
-      // برای ماه و سال، فقط ۷ نقطه پایانی رو نشون میدیم که شلوغ نشه
-      return [
-        { name: 'هفته اول', تعداد: 5 },
-        { name: 'هفته دوم', تعداد: 12 },
-        { name: 'هفته سوم', تعداد: 8 },
-        { name: 'هفته چهارم', تعداد: 15 },
-      ]; 
     }
+
+    // گرفتن تمام بازدیدها
+    const visits = await db.visits.toArray();
+    
+    // تطبیق بازدیدها با روزهای هفته
+    visits.forEach(v => {
+      const vDate = new Date(v.date);
+      vDate.setHours(0, 0, 0, 0);
+      const vTime = vDate.getTime();
+      
+      const dayObj = last7Days.find(d => d.timestamp === vTime);
+      if (dayObj) dayObj.بازدید += 1;
+    });
+
+    return last7Days;
   }, [timeRange]) || [];
 
   return (
     <div className="space-y-4 pb-20">
-      <header className="pt-2 flex justify-between items-end">
-        <div>
-          <h1 className="text-2xl font-bold bg-primary-gradient bg-clip-text text-transparent">داشبورد</h1>
-          <p className="text-muted text-sm mt-1">خلاصه عملکرد شما</p>
-        </div>
+      <header className="pt-2">
+        <h1 className="text-2xl font-bold bg-primary-gradient bg-clip-text text-transparent">داشبورد</h1>
+        <p className="text-muted text-sm mt-1">خلاصه عملکرد شما</p>
       </header>
 
-      {/* کارت‌های آمار کلی */}
       <div className="grid grid-cols-2 gap-3">
         <div className="card p-3 flex items-center gap-3 border-l-4 border-primary">
           <div className="bg-primary/20 p-2 rounded-xl text-primary"><Building2 className="w-5 h-5" /></div>
-          <div><p className="text-xs text-muted">فایل‌های موجود</p><p className="text-lg font-bold text-teal-50">{stats.properties}</p></div>
+          <div><p className="text-xs text-muted">فایل‌ها</p><p className="text-lg font-bold text-teal-50">{stats.properties}</p></div>
         </div>
         <div className="card p-3 flex items-center gap-3 border-l-4 border-blue-500">
           <div className="bg-blue-500/20 p-2 rounded-xl text-blue-400"><Users className="w-5 h-5" /></div>
@@ -86,22 +92,15 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* نمودار فعالیت */}
+      {/* نمودار */}
       <div className="card p-4 mt-2">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="font-bold text-teal-50 flex items-center gap-2"><TrendingUp className="w-5 h-5 text-primary" /> بازدیدها</h2>
-          <div className="flex bg-surface-2 rounded-lg p-1">
-            {[{id: 'week', l: 'هفته'}, {id: 'month', l: 'ماه'}, {id: 'year', l: 'سال'}].map(t => (
-              <button key={t.id} onClick={() => setTimeRange(t.id as any)} className={`px-2 py-1 text-[10px] rounded-md ${timeRange === t.id ? 'bg-primary text-white' : 'text-muted'}`}>{t.l}</button>
-            ))}
-          </div>
-        </div>
+        <h2 className="font-bold text-teal-50 flex items-center gap-2 mb-4"><TrendingUp className="w-5 h-5 text-primary" /> بازدیدهای ۷ روز اخیر</h2>
         <div className="h-48 w-full" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 9 }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ backgroundColor: '#17222a', borderColor: '#1e2a35', borderRadius: '8px' }} itemStyle={{ color: '#2dd4bf' }} />
-              <Bar dataKey="تعداد" fill="#14b8a6" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+              <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 12, fontFamily: 'Vazirmatn' }} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={{ backgroundColor: '#17222a', borderColor: '#1e2a35', borderRadius: '8px', fontFamily: 'Vazirmatn' }} itemStyle={{ color: '#2dd4bf' }} />
+              <Bar dataKey="بازدید" fill="#14b8a6" radius={[4, 4, 0, 0]} barSize={30} />
             </BarChart>
           </ResponsiveContainer>
         </div>
