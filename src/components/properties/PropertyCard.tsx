@@ -45,8 +45,8 @@ export default function PropertyCard({ property, onClick }: Props) {
 
       {/* روبان مورب گوشه کارت */}
       <div
-        className={`absolute top-3 -right-8 z-20 w-28 h-5 rotate-45 shadow-md ${ribbonColor}`}
-      />
+      className={`absolute top-3 -right-8 z-20 w-28 h-3 rotate-45 shadow-md ${ribbonColor}`}
+  />
 
       {/* مهر کارشناسی */}
       {property.isAppraised && (
@@ -78,9 +78,9 @@ export default function PropertyCard({ property, onClick }: Props) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-transparent pointer-events-none flex flex-col justify-end p-2 pb-3">
 
         {/* قیمت */}
-        <span className="text-primary font-black text-[13px] drop-shadow-md mb-0.5">
+        <span className="text-yellow-300 font-black text-[15px] text-left drop-shadow-lg mb-0.5">
           {displayPrice}
-        </span>
+       </span>
 
         {/* متراژ و خواب */}
         <span className="text-white text-[9px] font-medium">
