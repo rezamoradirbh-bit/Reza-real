@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Property } from '../../db/database';
 import { compressImage } from '../../utils/imageUtils';
-import { X, Camera, Check, Calculator, Video } from 'lucide-react';
+import { X, Camera, Check, Calculator } from 'lucide-react';
 import CalculatorModal from './CalculatorModal';
 
 interface Props {
@@ -17,7 +17,9 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
       amenities: { parking: false, storage: false, elevator: false, balcony: false, patio: false },
       isFirstKey: false, renovation: 'clean', qualityLocation: 'medium',
       qualityLight: 'medium', qualityMap: 'medium', qualityCommon: 'medium',
-      occupancy: 'owner', photos: [], status: 'available', tenant: { name: '', phone: '', vacateDate: '', note: '' }
+      occupancy: 'owner', photos: [], status: 'available', 
+      tenant: { name: '', phone: '', vacateDate: '', note: '' },
+      visitConditions: '', description: ''
     }
   );
 
@@ -39,7 +41,6 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
     const newPhotos = [...(formData.photos || [])];
     for (let i = 0; i < files.length; i++) {
       if (files[i].type.startsWith('video')) {
-        // برای سادگی فعلاً ویدیو رو به صورت base64 ذخیره میکنیم
         const reader = new FileReader();
         reader.onload = (e) => {
           newPhotos.push(e.target?.result as string);
@@ -91,7 +92,7 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
             <option value="bahar-shomali">بهار شمالی</option>
             <option value="bahar-jonoubi">بهار جنوبی</option>
             <option value="sazman-jonoub">سازمان جنوب</option>
-            <option value="sazman-markaz">سازمان مرکز</option>
+            <option value="sazman-markaz">سازمان مرکزی</option>
             <option value="sazman-shomali">سازمان شمال</option>
             <option value="jonoob-ferdos">جنوب فردوس</option>
             <option value="shomal-ferdos">شمال فردوس</option>
@@ -164,6 +165,21 @@ export default function PropertyForm({ initialData, onSave, onCancel }: Props) {
             <input className="input" placeholder="توضیح در مورد مستاجر" value={formData.tenant?.note || ''} onChange={e => updateTenant('note', e.target.value)} />
           </div>
         )}
+
+        {/* بخش جدید: شرایط و توضیحات */}
+        <SectionTitle title="شرایط بازدید و توضیحات" />
+        <textarea 
+          className="input min-h-[60px]" 
+          placeholder="شرایط بازدید (مثلاً: فقط عصرها هماهنگ کنید)..." 
+          value={formData.visitConditions || ''} 
+          onChange={e => update('visitConditions', e.target.value)} 
+        />
+        <textarea 
+          className="input min-h-[100px]" 
+          placeholder="توضیحات کامل ملک..." 
+          value={formData.description || ''} 
+          onChange={e => update('description', e.target.value)} 
+        />
 
         <SectionTitle title="قیمت و رسانه" />
         <select className="input mb-2" value={formData.renovation} onChange={e => update('renovation', e.target.value)}>
