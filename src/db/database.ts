@@ -41,6 +41,7 @@ export interface Property {
   appraisalDate?: string;
   lastActivityAt: number;
   daysOnMarket?: number;
+  voiceNotes?: string[]; // ذخیره پیام‌های صوتی به صورت Base64
 }
 
 export interface Customer {
