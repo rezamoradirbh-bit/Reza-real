@@ -1,35 +1,53 @@
 import { Customer } from '../../db/database';
-import { Phone } from 'lucide-react';
+import { Phone, MessageSquare, Trash2, Calendar } from 'lucide-react';
 
 interface Props {
   customer: Customer;
   onClick: () => void;
+  onAction: (action: 'call' | 'sms' | 'event' | 'delete') => void;
 }
 
-export default function CustomerCard({ customer, onClick }: Props) {
-  let colorClass = 'border-success shadow-[0_0_10px_rgba(16,185,129,0.15)]'; // سبز (متوسط)
-  if (customer.followUp === 'high') colorClass = 'border-gold shadow-[0_0_10px_rgba(212,175,55,0.15)]'; // طلایی (زیاد)
-  if (customer.followUp === 'low') colorClass = 'border-danger shadow-[0_0_10px_rgba(239,68,68,0.15)]'; // قرمز (کم)
+export default function CustomerCard({ customer, onClick, onAction }: Props) {
+  // رنگ کارت بر اساس پیگیری
+  let borderColor = 'border-success';
+  let badgeColor = 'bg-success/20 text-success';
+  let badgeText = 'متوسط';
+  
+  if (customer.followUp === 'high') {
+    borderColor = 'border-gold';
+    badgeColor = 'bg-gold/20 text-gold';
+    badgeText = 'زیاد';
+  } else if (customer.followUp === 'low') {
+    borderColor = 'border-danger';
+    badgeColor = 'bg-danger/20 text-danger';
+    badgeText = 'کم';
+  }
 
   return (
-    <div onClick={onClick} className={`card p-3 mb-3 border-l-4 ${colorClass} cursor-pointer active:scale-[0.98] transition-transform`}>
-      <div className="flex justify-between items-start mb-2">
-        <h3 className="font-bold text-teal-50">{customer.name}</h3>
-        <div className="flex items-center gap-1 text-xs text-muted dir-ltr">
-          <span>{customer.phone}</span>
-          <Phone className="w-3 h-3 text-primary" />
+    <div className={`card p-3 mb-3 border-r-4 ${borderColor} cursor-pointer`}>
+      <div onClick={onClick} className="flex justify-between items-start mb-2">
+        <div>
+          <h3 className="font-bold text-teal-50">{customer.name}</h3>
+          <p className="text-xs text-muted dir-ltr text-right mt-1">{customer.phone}</p>
         </div>
+        <span className={`text-[10px] px-2 py-1 rounded-md font-bold ${badgeColor}`}>پیگیری {badgeText}</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 text-xs text-muted mb-2">
-        <div>محدوده: <span className="text-teal-50">{customer.area || 'نامشخص'}</span></div>
-        <div>متراژ: <span className="text-teal-50">{customer.size} متر</span></div>
-        <div>خواب: <span className="text-teal-50">{customer.bedrooms}</span></div>
+      
+      <div onClick={onClick} className="grid grid-cols-2 gap-2 text-xs text-muted mb-3">
+        <div>محدوده: <span className="text-teal-50">{customer.area || '-'}</span></div>
         <div>بودجه: <span className="text-teal-50">{(customer.budget / 1000000000).toLocaleString('fa-IR')} میلیارد</span></div>
+        <div>متراژ: <span className="text-teal-50">{customer.size}</span></div>
+        <div>خواب: <span className="text-teal-50">{customer.bedrooms}</span></div>
       </div>
-      <div className="flex gap-2 mt-2 pt-2 border-t border-border/50">
-        <span className="text-[10px] bg-surface-2 px-2 py-1 rounded-md text-primary">
-          مرحله: {customer.stage === 'new' ? 'جدید' : customer.stage === 'reviewing' ? 'بررسی' : customer.stage === 'visited' ? 'بازدید کرده' : customer.stage === 'negotiating' ? 'مذاکره' : 'دیگر'}
-        </span>
+
+      {/* دکمه‌های عملیات */}
+      <div className="flex justify-between items-center border-t border-border pt-2">
+        <div className="flex gap-2">
+          <button onClick={(e) => { e.stopPropagation(); onAction('call'); }} className="p-1.5 bg-surface-2 rounded-lg text-primary"><Phone className="w-4 h-4" /></button>
+          <button onClick={(e) => { e.stopPropagation(); onAction('sms'); }} className="p-1.5 bg-surface-2 rounded-lg text-teal-50"><MessageSquare className="w-4 h-4" /></button>
+          <button onClick={(e) => { e.stopPropagation(); onAction('event'); }} className="p-1.5 bg-surface-2 rounded-lg text-warning"><Calendar className="w-4 h-4" /></button>
+        </div>
+        <button onClick={(e) => { e.stopPropagation(); onAction('delete'); }} className="p-1.5 bg-danger/10 rounded-lg text-danger"><Trash2 className="w-4 h-4" /></button>
       </div>
     </div>
   );
