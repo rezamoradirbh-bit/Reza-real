@@ -4,66 +4,78 @@ import { Building2, Users, Eye, PhoneCall, ShieldCheck, TrendingUp, Megaphone, A
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard() {
-  // ۱. آمار کلی
-  const stats = useLiveQuery(async () => {
-    const properties = await db.properties.where('status').equals('available').count();
-    const customers = await db.customers.count();
-    const visits = await db.visits.count();
-    const calls = await db.calls.count();
-    const eventsCount = await db.events.count();
-    const appraised = await db.properties.filter(p => p.isAppraised === true).count();
-    const ads = await db.ads.where('status').equals('active').count();
-    return { properties, customers, visits, calls, eventsCount, appraised, ads };
-  }, []) || { properties: 0, customers: 0, visits: 0, calls: 0, eventsCount: 0, appraised: 0, ads: 0 };
+  // ۱. دریافت تمام داده‌ها به صورت یکجا برای آپدیت زنده
+  const dashboardData = useLiveQuery(async () => {
+    const props = await db.properties.toArray();
+    const custs = await db.customers.toArray();
+    const visits = await db.visits.toArray();
+    const calls = await db.calls.toArray();
+    const events = await db.events.toArray();
+    const ads = await db.ads.where('status').equals('active').toArray();
 
-  // ۲. هشدارهای پیگیری
-  const followUps = useLiveQuery(async () => {
+    // آمار کلی
+    const availableProps = props.filter(p => p.status === 'available');
+    const appraisedProps = props.filter(p => p.isAppraised === true);
+
+    // هشدارهای پیگیری
     const now = Date.now();
     const fiveDays = 5 * 24 * 60 * 60 * 1000;
     const threeDays = 3 * 24 * 60 * 60 * 1000;
 
-    const props = await db.properties.where('status').equals('available').toArray();
-    const custs = await db.customers.toArray();
-
-    const oldProps = props.filter(p => (now - (p.lastActivityAt || p.createdAt)) > fiveDays);
+    const oldProps = availableProps.filter(p => (now - (p.lastActivityAt || p.createdAt)) > fiveDays);
     const oldCusts = custs.filter(c => (now - (c.lastContactAt || c.createdAt)) > threeDays);
 
-    return { oldProps, oldCusts };
-  }, []) || { oldProps: [], oldCusts: [] };
-
-  // ۳. محاسبه نمودار ۷ روز اخیر (مجموع بازدیدها، تماس‌ها و رویدادهای تقویم)
-  const chartData = useLiveQuery(async () => {
-    const now = new Date();
+    // محاسبه نمودار ۷ روز اخیر (با فرمت تاریخ دقیق برای جلوگیری از خطای زمان)
     const last7Days = [];
+    const today = new Date();
     
-    // ساخت ساختار ۷ روز گذشته
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
+      const d = new Date(today);
       d.setDate(d.getDate() - i);
-      d.setHours(0, 0, 0, 0);
+      // فرمت YYYY-M-D برای تطبیق دقیق
+      const dateString = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
       const dayName = new Intl.DateTimeFormat('fa-IR', { weekday: 'narrow' }).format(d);
-      last7Days.push({ timestamp: d.getTime(), name: dayName, فعالیت: 0 });
+      last7Days.push({ dateString, name: dayName, value: 0 });
     }
 
-    // جمع آوری داده‌ها
-    const visits = await db.visits.toArray();
-    const calls = await db.calls.toArray();
-    const events = await db.events.toArray();
-
-    // تابع کمکی برای اضافه کردن به روز
-    const addToDay = (dateTime: number) => {
-      const d = new Date(dateTime);
-      d.setHours(0, 0, 0, 0);
-      const dayObj = last7Days.find(day => day.timestamp === d.getTime());
-      if (dayObj) dayObj.فعالیت += 1;
+    const getDateString = (timestamp: number) => {
+      const d = new Date(timestamp);
+      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     };
 
-    visits.forEach(v => addToDay(v.date));
-    calls.forEach(c => addToDay(c.date));
-    events.forEach(e => addToDay(e.date)); // کارهای تقویم هم حساب میشن
+    // جمع کردن فعالیت‌ها
+    visits.forEach(v => {
+      const day = last7Days.find(d => d.dateString === getDateString(v.date));
+      if (day) day.value++;
+    });
+    calls.forEach(c => {
+      const day = last7Days.find(d => d.dateString === getDateString(c.date));
+      if (day) day.value++;
+    });
+    events.forEach(e => {
+      const day = last7Days.find(d => d.dateString === getDateString(e.date));
+      if (day) day.value++;
+    });
 
-    return last7Days;
-  }, []) || [];
+    return {
+      stats: { 
+        properties: availableProps.length, 
+        customers: custs.length, 
+        visits: visits.length, 
+        calls: calls.length, 
+        eventsCount: events.length, 
+        appraised: appraisedProps.length, 
+        ads: ads.length 
+      },
+      followUps: { oldProps, oldCusts },
+      chartData: last7Days
+    };
+  }, []); // تغییرات دیتابیس به صورت خودکار ردیابی می‌شوند
+
+  // مقادیر پیش‌فرض تا زمانی که دیتا لود شود
+  const stats = dashboardData?.stats || { properties: 0, customers: 0, visits: 0, calls: 0, eventsCount: 0, appraised: 0, ads: 0 };
+  const followUps = dashboardData?.followUps || { oldProps: [], oldCusts: [] };
+  const chartData = dashboardData?.chartData || [];
 
   return (
     <div className="space-y-4 pb-20">
@@ -95,6 +107,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* آمار کلی */}
       <div className="grid grid-cols-2 gap-3">
         <div className="card p-3 flex items-center gap-3 border-l-4 border-primary">
           <div className="bg-primary/20 p-2 rounded-xl text-primary"><Building2 className="w-5 h-5" /></div>
@@ -129,14 +142,19 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* نمودار */}
       <div className="card p-4 mt-2">
         <h2 className="font-bold text-teal-50 flex items-center gap-2 mb-4"><TrendingUp className="w-5 h-5 text-primary" /> مجموع فعالیت‌های ۷ روز اخیر</h2>
         <div className="h-48 w-full" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
               <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 12, fontFamily: 'Vazirmatn' }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ backgroundColor: '#17222a', borderColor: '#1e2a35', borderRadius: '8px', fontFamily: 'Vazirmatn' }} itemStyle={{ color: '#2dd4bf' }} />
-              <Bar dataKey="فعالیت" fill="#14b8a6" radius={[4, 4, 0, 0]} barSize={30} />
+              <Tooltip 
+                contentStyle={{ backgroundColor: '#17222a', borderColor: '#1e2a35', borderRadius: '8px', fontFamily: 'Vazirmatn' }} 
+                itemStyle={{ color: '#2dd4bf' }} 
+                formatter={(value) => [`${value} مورد`, 'فعالیت']} // تغییر نام در تولتیپ
+              />
+              <Bar dataKey="value" fill="#14b8a6" radius={[4, 4, 0, 0]} barSize={30} />
             </BarChart>
           </ResponsiveContainer>
         </div>
