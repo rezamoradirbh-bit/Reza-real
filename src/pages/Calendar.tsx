@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, CalendarEvent } from '../db/database';
+import { db } from '../db/database';
 import jalaali from 'jalaali-js';
 import { CheckCircle2, Circle, Clock, Plus, Archive, ChevronRight, ChevronLeft } from 'lucide-react';
 import EventForm from '../components/calendar/EventForm';
@@ -9,21 +9,18 @@ export default function Calendar() {
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState<'today' | 'archive'>('today');
   
-  // تاریخ امروز
   const today = new Date();
   const [currentYear, setCurrentYear] = useState(jalaali.toJalaali(today).jy);
   const [currentMonth, setCurrentMonth] = useState(jalaali.toJalaali(today).jm);
   
-  // روز انتخاب شده (پیش‌فرض: امروز)
   const [selectedDate, setSelectedDate] = useState(new Date());
 
-  const events = useLiveQuery(() => db.events.orderBy('date').toArray()) || [];
+  // گرفتن لیست رویدادها به صورت زنده
+  const events = useLiveQuery(() => db.events.toArray()) || [];
 
-  // نام ماه‌های شمسی
   const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
   const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 
-  // تغییر ماه
   const changeMonth = (dir: number) => {
     let newMonth = currentMonth + dir;
     let newYear = currentYear;
@@ -33,21 +30,19 @@ export default function Calendar() {
     setCurrentYear(newYear);
   };
 
-  // ساخت روزهای ماه
   const daysInMonth = jalaali.jalaaliMonthLength(currentYear, currentMonth);
   const firstDayOfMonth = jalaali.toGregorian(currentYear, currentMonth, 1);
   const firstDayDate = new Date(firstDayOfMonth.gy, firstDayOfMonth.gm - 1, firstDayOfMonth.gd);
-  // روز هفته شروع ماه (شنبه=0، یکشنبه=1 ... جمعه=6)
   let startDayOfWeek = firstDayDate.getDay(); 
-  startDayOfWeek = startDayOfWeek === 6 ? 0 : startDayOfWeek + 1; // تنظیم شنبه به عنوان روز اول
+  startDayOfWeek = startDayOfWeek === 6 ? 0 : startDayOfWeek + 1; 
 
-  // فیلتر کردن کارهای روز انتخاب شده
+  // فیلتر کردن دقیق
   const selectedStart = new Date(selectedDate).setHours(0, 0, 0, 0);
   const selectedEnd = new Date(selectedDate).setHours(23, 59, 59, 999);
 
   const filteredEvents = events.filter(e => {
     if (tab === 'today') return e.date >= selectedStart && e.date <= selectedEnd && !e.done;
-    return e.done; // archive
+    return e.done; 
   });
 
   const toggleEvent = async (id: number, currentDone: boolean) => {
@@ -67,26 +62,20 @@ export default function Calendar() {
         </div>
       </header>
 
-      {/* تقویم گرافیکی اختصاصی */}
       <div className="card p-4">
-        {/* هدر تقویم */}
         <div className="flex justify-between items-center mb-4">
           <button onClick={() => changeMonth(-1)} className="p-1 bg-surface-2 rounded-lg text-muted hover:text-primary"><ChevronRight className="w-5 h-5" /></button>
           <div className="font-bold text-lg text-primary">{monthNames[currentMonth - 1]} {currentYear}</div>
           <button onClick={() => changeMonth(1)} className="p-1 bg-surface-2 rounded-lg text-muted hover:text-primary"><ChevronLeft className="w-5 h-5" /></button>
         </div>
 
-        {/* روزهای هفته */}
         <div className="grid grid-cols-7 gap-1 text-center mb-2">
           {weekDays.map(d => <div key={d} className="text-xs text-muted font-bold py-1">{d}</div>)}
         </div>
 
-        {/* روزهای ماه */}
         <div className="grid grid-cols-7 gap-1 text-center">
-          {/* روزهای خالی اول ماه */}
           {Array.from({ length: startDayOfWeek }).map((_, i) => <div key={`empty-${i}`} />)}
           
-          {/* روزهای واقعی */}
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const day = i + 1;
             const gDate = jalaali.toGregorian(currentYear, currentMonth, day);
@@ -109,7 +98,6 @@ export default function Calendar() {
         </div>
       </div>
 
-      {/* تب‌ها */}
       <div className="flex bg-surface-2 rounded-xl p-1">
         {[
           { id: 'today', label: 'کارهای این روز' },
