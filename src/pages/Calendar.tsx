@@ -1,26 +1,28 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, CalendarEvent } from '../db/database';
-import jalaali from 'jalaali-js';
+import { DatePicker } from 'react-multi-date-picker';
+import persian from 'react-date-object/calendars/persian';
+import persian_fa from 'react-date-object/locales/persian_fa';
+import DateObject from 'react-date-object';
 import { CheckCircle2, Circle, Clock, Plus, Archive } from 'lucide-react';
 import EventForm from '../components/calendar/EventForm';
+import 'react-multi-date-picker/styles/colors/teal.css';
 
 export default function Calendar() {
   const [showForm, setShowForm] = useState(false);
-  const [tab, setTab] = useState<'today' | 'upcoming' | 'archive'>('today');
-  const [selectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<DateObject>(new DateObject({ calendar: persian, locale: persian_fa }));
+  const [tab, setTab] = useState<'today' | 'archive'>('today');
 
-  const jDate = jalaali.toJalaali(selectedDate);
-  const months = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-  
   const events = useLiveQuery(() => db.events.orderBy('date').toArray()) || [];
 
-  const todayStart = new Date().setHours(0, 0, 0, 0);
-  const todayEnd = new Date().setHours(23, 59, 59, 999);
+  // تبدیل تاریخ انتخاب شده به میلادی برای فیلتر کردن
+  const selectedTimestamp = selectedDate.toDate().getTime();
+  const dayStart = new Date(selectedTimestamp).setHours(0, 0, 0, 0);
+  const dayEnd = new Date(selectedTimestamp).setHours(23, 59, 59, 999);
 
   const filteredEvents = events.filter(e => {
-    if (tab === 'today') return e.date >= todayStart && e.date <= todayEnd && !e.done;
-    if (tab === 'upcoming') return e.date > todayEnd && !e.done;
+    if (tab === 'today') return e.date >= dayStart && e.date <= dayEnd && !e.done;
     return e.done; // archive
   });
 
@@ -37,16 +39,29 @@ export default function Calendar() {
       <header className="pt-2 flex justify-between items-end">
         <div>
           <h1 className="text-2xl font-bold bg-primary-gradient bg-clip-text text-transparent">تقویم</h1>
-          <p className="text-muted text-sm mt-1">{jDate.jd} {months[jDate.jm - 1]} {jDate.jy}</p>
+          <p className="text-muted text-sm mt-1">مدیریت قرارها و کارها</p>
         </div>
       </header>
+
+      {/* تقویم گرافیکی شمسی */}
+      <div className="card p-2 flex justify-center bg-surface-2">
+        <DatePicker
+          value={selectedDate}
+          onChange={setSelectedDate}
+          calendar={persian}
+          locale={persian_fa}
+          calendarPosition="bottom-center"
+          className="teal"
+          inputClass="hidden" // مخفی کردن اینپوت، فقط تقویم دیده بشه
+          containerStyle={{ width: '100%', display: 'flex', justifyContent: 'center' }}
+        />
+      </div>
 
       {/* تب‌ها */}
       <div className="flex bg-surface-2 rounded-xl p-1">
         {[
-          { id: 'today', label: 'امروز' },
-          { id: 'upcoming', label: 'آینده' },
-          { id: 'archive', label: 'بایگانی' }
+          { id: 'today', label: 'کارهای این روز' },
+          { id: 'archive', label: 'بایگانی انجام‌شده‌ها' }
         ].map(t => (
           <button key={t.id} onClick={() => setTab(t.id as any)} className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${tab === t.id ? 'bg-primary text-white shadow-glow-sm' : 'text-muted'}`}>
             {t.label}
@@ -58,7 +73,7 @@ export default function Calendar() {
         {filteredEvents.length === 0 ? (
           <div className="text-center text-muted py-10 card">
             <Archive className="w-10 h-10 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">هیچ کاری در این بخش وجود ندارد.</p>
+            <p className="text-sm">کاری برای این روز ثبت نشده است.</p>
           </div>
         ) : (
           filteredEvents.map(e => (
@@ -84,7 +99,7 @@ export default function Calendar() {
         <Plus className="w-6 h-6" />
       </button>
 
-      {showForm && <EventForm onClose={() => setShowForm(false)} />}
+      {showForm && <EventForm initialDate={selectedDate.toDate()} onClose={() => setShowForm(false)} />}
     </div>
   );
 }
