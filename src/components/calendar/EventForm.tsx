@@ -11,37 +11,50 @@ interface Props {
 }
 
 export default function EventForm({ initialDate, linkedId, linkedType, defaultTitle, onClose }: Props) {
+  // تنظیم تاریخ پیش‌فرض بر اساس روزی که در تقویم انتخاب شده
+  const defaultDate = initialDate || new Date();
+  const dateStrInit = `${defaultDate.getFullYear()}-${String(defaultDate.getMonth() + 1).padStart(2, '0')}-${String(defaultDate.getDate()).padStart(2, '0')}`;
+  
   const [title, setTitle] = useState(defaultTitle || '');
   const [type, setType] = useState<CalendarEvent['type']>('custom');
-  const [dateStr, setDateStr] = useState(
-    initialDate ? initialDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-  );
+  const [dateStr, setDateStr] = useState(dateStrInit);
   const [timeStr, setTimeStr] = useState('12:00');
   const [note, setNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async () => {
-    if (!title) { alert('عنوان کار را وارد کنید'); return; }
+    if (!title.trim()) { alert('لطفاً عنوان کار را وارد کنید'); return; }
     
-    // ترکیب تاریخ و ساعت
-    const dateTime = new Date(`${dateStr}T${timeStr}:00`).getTime();
-
-    await db.events.add({
-      title,
-      type,
-      date: dateTime,
-      time: timeStr,
-      done: false,
-      note,
-      linkedId,
-      linkedType,
-      createdAt: Date.now()
-    });
-    onClose();
+    setIsSaving(true);
+    try {
+      const [year, month, day] = dateStr.split('-').map(Number);
+      const [hour, minute] = timeStr.split(':').map(Number);
+      const dateObj = new Date(year, month - 1, day, hour, minute);
+      
+      await db.events.add({
+        title: title.trim(),
+        type,
+        date: dateObj.getTime(),
+        time: timeStr,
+        done: false,
+        note: note.trim(),
+        linkedId,
+        linkedType,
+        createdAt: Date.now()
+      });
+      
+      alert('رویداد با موفقیت در تقویم ثبت شد.');
+      onClose();
+    } catch (error) {
+      alert('خطا در ذخیره رویداد!');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-[80] bg-bg overflow-y-auto">
-      <div className="sticky top-0 bg-bg/90 backdrop-blur-md flex items-center justify-between p-4 border-b border-border">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-md flex items-center justify-between p-4 border-b border-border">
         <h2 className="font-bold text-lg text-primary">ثبت کار جدید</h2>
         <button onClick={onClose} className="p-2 bg-surface-2 rounded-full"><X className="w-5 h-5" /></button>
       </div>
@@ -76,11 +89,11 @@ export default function EventForm({ initialDate, linkedId, linkedType, defaultTi
 
         <div>
           <label className="text-xs text-muted mb-1 block">توضیحات</label>
-          <textarea className="input min-h-[100px]" value={note} onChange={e => setNote(e.target.value)} />
+          <textarea className="input min-h-[100px]" value={note} onChange={e => setNote(e.target.value)} placeholder="جزئیات..." />
         </div>
 
-        <button onClick={handleSave} className="btn-primary w-full py-3 flex justify-center gap-2">
-          <Save className="w-5 h-5" /> ذخیره در تقویم
+        <button onClick={handleSave} disabled={isSaving} className="btn-primary w-full py-4 flex justify-center gap-2">
+          <Save className="w-5 h-5" /> {isSaving ? 'در حال ذخیره...' : 'ذخیره در تقویم'}
         </button>
       </div>
     </div>
