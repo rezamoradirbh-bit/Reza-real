@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { db, CalendarEvent } from '../../db/database';
+import jalaali from 'jalaali-js';
 import { X, Save } from 'lucide-react';
 
 interface Props {
@@ -11,24 +12,37 @@ interface Props {
 }
 
 export default function EventForm({ initialDate, linkedId, linkedType, defaultTitle, onClose }: Props) {
-  const defaultDate = initialDate || new Date();
-  const dateStrInit = `${defaultDate.getFullYear()}-${String(defaultDate.getMonth() + 1).padStart(2, '0')}-${String(defaultDate.getDate()).padStart(2, '0')}`;
+  // تبدیل تاریخ میلادی ورودی به شمسی برای نمایش اولیه
+  const initialJalali = jalaali.toJalaali(initialDate || new Date());
   
   const [title, setTitle] = useState(defaultTitle || '');
   const [type, setType] = useState<CalendarEvent['type']>('custom');
-  const [dateStr, setDateStr] = useState(dateStrInit);
+  
+  // استیت‌های تاریخ شمسی
+  const [jy, setJy] = useState(initialJalali.jy);
+  const [jm, setJm] = useState(initialJalali.jm);
+  const [jd, setJd] = useState(initialJalali.jd);
+  
   const [timeStr, setTimeStr] = useState('12:00');
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+
+  // محاسبه تعداد روزهای ماه جاری
+  const daysInMonth = jalaali.jalaaliMonthLength(jy, jm);
 
   const handleSave = async () => {
     if (!title.trim()) { alert('لطفاً عنوان کار را وارد کنید'); return; }
     
     setIsSaving(true);
     try {
-      const [year, month, day] = dateStr.split('-').map(Number);
+      // تبدیل تاریخ شمسی انتخاب شده به میلادی
+      const gregorian = jalaali.toGregorian(jy, jm, jd);
       const [hour, minute] = timeStr.split(':').map(Number);
-      const dateObj = new Date(year, month - 1, day, hour, minute);
+      
+      // ساخت آبجکت تاریخ میلادی برای دیتابیس
+      const dateObj = new Date(gregorian.gy, gregorian.gm - 1, gregorian.gd, hour, minute);
       
       await db.events.add({
         title: title.trim(),
@@ -64,15 +78,28 @@ export default function EventForm({ initialDate, linkedId, linkedType, defaultTi
           <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="مثلاً: تماس با مالک" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-muted mb-1 block">تاریخ</label>
-            <input type="date" dir="ltr" className="input text-left" value={dateStr} onChange={e => setDateStr(e.target.value)} />
+        {/* انتخاب تاریخ شمسی */}
+        <div>
+          <label className="text-xs text-muted mb-1 block">تاریخ (شمسی)</label>
+          <div className="grid grid-cols-3 gap-2">
+            {/* سال */}
+            <select className="input text-center" value={jy} onChange={e => setJy(Number(e.target.value))}>
+              {[jy-1, jy, jy+1, jy+2].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+            {/* ماه */}
+            <select className="input text-center" value={jm} onChange={e => setJm(Number(e.target.value))}>
+              {monthNames.map((m, idx) => <option key={idx+1} value={idx+1}>{m}</option>)}
+            </select>
+            {/* روز */}
+            <select className="input text-center" value={jd} onChange={e => setJd(Number(e.target.value))}>
+              {Array.from({ length: daysInMonth }).map((_, i) => <option key={i+1} value={i+1}>{i+1}</option>)}
+            </select>
           </div>
-          <div>
-            <label className="text-xs text-muted mb-1 block">ساعت</label>
-            <input type="time" dir="ltr" className="input text-left" value={timeStr} onChange={e => setTimeStr(e.target.value)} />
-          </div>
+        </div>
+
+        <div>
+          <label className="text-xs text-muted mb-1 block">ساعت</label>
+          <input type="time" dir="ltr" className="input text-left" value={timeStr} onChange={e => setTimeStr(e.target.value)} />
         </div>
 
         <div>
