@@ -4,7 +4,14 @@ import { Building2, Users, Eye, PhoneCall, ShieldCheck, TrendingUp, Megaphone, A
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard() {
-  // ۱. دریافت تمام داده‌ها به صورت یکجا برای آپدیت زنده
+  // تابع کمکی برای تبدیل هر زمان به ابتدای روز (00:00:00) برای تطبیق دقیق
+  const getStartOfDay = (timestamp: number) => {
+    const d = new Date(timestamp);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+
+  // با حذف [] در انتهای useLiveQuery، دیتابیس به صورت خودکار به تغییرات واکنش نشون میده
   const dashboardData = useLiveQuery(async () => {
     const props = await db.properties.toArray();
     const custs = await db.customers.toArray();
@@ -25,37 +32,29 @@ export default function Dashboard() {
     const oldProps = availableProps.filter(p => (now - (p.lastActivityAt || p.createdAt)) > fiveDays);
     const oldCusts = custs.filter(c => (now - (c.lastContactAt || c.createdAt)) > threeDays);
 
-    // محاسبه نمودار ۷ روز اخیر (با فرمت تاریخ دقیق برای جلوگیری از خطای زمان)
+    // محاسبه نمودار ۷ روز اخیر
     const last7Days = [];
     const today = new Date();
     
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      // فرمت YYYY-M-D برای تطبیق دقیق
-      const dateString = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      const startOfDay = getStartOfDay(d.getTime());
       const dayName = new Intl.DateTimeFormat('fa-IR', { weekday: 'narrow' }).format(d);
-      last7Days.push({ dateString, name: dayName, value: 0 });
+      last7Days.push({ timestamp: startOfDay, name: dayName, value: 0 });
     }
 
-    const getDateString = (timestamp: number) => {
-      const d = new Date(timestamp);
-      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    // تابعی برای پیدا کردن روزِ مربوطه در آرایه و اضافه کردن آمار
+    const addActivityToChart = (activityDate: number) => {
+      const startOfActivity = getStartOfDay(activityDate);
+      const day = last7Days.find(d => d.timestamp === startOfActivity);
+      if (day) day.value += 1;
     };
 
-    // جمع کردن فعالیت‌ها
-    visits.forEach(v => {
-      const day = last7Days.find(d => d.dateString === getDateString(v.date));
-      if (day) day.value++;
-    });
-    calls.forEach(c => {
-      const day = last7Days.find(d => d.dateString === getDateString(c.date));
-      if (day) day.value++;
-    });
-    events.forEach(e => {
-      const day = last7Days.find(d => d.dateString === getDateString(e.date));
-      if (day) day.value++;
-    });
+    // جمع کردن تمام فعالیت‌ها
+    visits.forEach(v => addActivityToChart(v.date));
+    calls.forEach(c => addActivityToChart(c.date));
+    events.forEach(e => addActivityToChart(e.date));
 
     return {
       stats: { 
@@ -70,7 +69,7 @@ export default function Dashboard() {
       followUps: { oldProps, oldCusts },
       chartData: last7Days
     };
-  }, []); // تغییرات دیتابیس به صورت خودکار ردیابی می‌شوند
+  }); // <--- بدون []
 
   // مقادیر پیش‌فرض تا زمانی که دیتا لود شود
   const stats = dashboardData?.stats || { properties: 0, customers: 0, visits: 0, calls: 0, eventsCount: 0, appraised: 0, ads: 0 };
@@ -152,7 +151,7 @@ export default function Dashboard() {
               <Tooltip 
                 contentStyle={{ backgroundColor: '#17222a', borderColor: '#1e2a35', borderRadius: '8px', fontFamily: 'Vazirmatn' }} 
                 itemStyle={{ color: '#2dd4bf' }} 
-                formatter={(value) => [`${value} مورد`, 'فعالیت']} // تغییر نام در تولتیپ
+                formatter={(value) => [`${value} مورد`, 'فعالیت']}
               />
               <Bar dataKey="value" fill="#14b8a6" radius={[4, 4, 0, 0]} barSize={30} />
             </BarChart>
