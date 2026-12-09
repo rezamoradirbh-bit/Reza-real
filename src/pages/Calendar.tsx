@@ -1,28 +1,52 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, CalendarEvent } from '../db/database';
-import { DatePicker } from 'react-multi-date-picker';
-import persian from 'react-date-object/calendars/persian';
-import persian_fa from 'react-date-object/locales/persian_fa';
-import DateObject from 'react-date-object';
-import { CheckCircle2, Circle, Clock, Plus, Archive } from 'lucide-react';
+import jalaali from 'jalaali-js';
+import { CheckCircle2, Circle, Clock, Plus, Archive, ChevronRight, ChevronLeft } from 'lucide-react';
 import EventForm from '../components/calendar/EventForm';
-import 'react-multi-date-picker/styles/colors/teal.css';
 
 export default function Calendar() {
   const [showForm, setShowForm] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<DateObject>(new DateObject({ calendar: persian, locale: persian_fa }));
   const [tab, setTab] = useState<'today' | 'archive'>('today');
+  
+  // تاریخ امروز
+  const today = new Date();
+  const [currentYear, setCurrentYear] = useState(jalaali.toJalaali(today).jy);
+  const [currentMonth, setCurrentMonth] = useState(jalaali.toJalaali(today).jm);
+  
+  // روز انتخاب شده (پیش‌فرض: امروز)
+  const [selectedDate, setSelectedDate] = useState(new Date());
 
   const events = useLiveQuery(() => db.events.orderBy('date').toArray()) || [];
 
-  // تبدیل تاریخ انتخاب شده به میلادی برای فیلتر کردن
-  const selectedTimestamp = selectedDate.toDate().getTime();
-  const dayStart = new Date(selectedTimestamp).setHours(0, 0, 0, 0);
-  const dayEnd = new Date(selectedTimestamp).setHours(23, 59, 59, 999);
+  // نام ماه‌های شمسی
+  const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+  const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+
+  // تغییر ماه
+  const changeMonth = (dir: number) => {
+    let newMonth = currentMonth + dir;
+    let newYear = currentYear;
+    if (newMonth > 12) { newMonth = 1; newYear++; }
+    else if (newMonth < 1) { newMonth = 12; newYear--; }
+    setCurrentMonth(newMonth);
+    setCurrentYear(newYear);
+  };
+
+  // ساخت روزهای ماه
+  const daysInMonth = jalaali.jalaaliMonthLength(currentYear, currentMonth);
+  const firstDayOfMonth = jalaali.toGregorian(currentYear, currentMonth, 1);
+  const firstDayDate = new Date(firstDayOfMonth.gy, firstDayOfMonth.gm - 1, firstDayOfMonth.gd);
+  // روز هفته شروع ماه (شنبه=0، یکشنبه=1 ... جمعه=6)
+  let startDayOfWeek = firstDayDate.getDay(); 
+  startDayOfWeek = startDayOfWeek === 6 ? 0 : startDayOfWeek + 1; // تنظیم شنبه به عنوان روز اول
+
+  // فیلتر کردن کارهای روز انتخاب شده
+  const selectedStart = new Date(selectedDate).setHours(0, 0, 0, 0);
+  const selectedEnd = new Date(selectedDate).setHours(23, 59, 59, 999);
 
   const filteredEvents = events.filter(e => {
-    if (tab === 'today') return e.date >= dayStart && e.date <= dayEnd && !e.done;
+    if (tab === 'today') return e.date >= selectedStart && e.date <= selectedEnd && !e.done;
     return e.done; // archive
   });
 
@@ -43,18 +67,46 @@ export default function Calendar() {
         </div>
       </header>
 
-      {/* تقویم گرافیکی شمسی */}
-      <div className="card p-2 flex justify-center bg-surface-2">
-        <DatePicker
-          value={selectedDate}
-          onChange={setSelectedDate}
-          calendar={persian}
-          locale={persian_fa}
-          calendarPosition="bottom-center"
-          className="teal"
-          inputClass="hidden" // مخفی کردن اینپوت، فقط تقویم دیده بشه
-          containerStyle={{ width: '100%', display: 'flex', justifyContent: 'center' }}
-        />
+      {/* تقویم گرافیکی اختصاصی */}
+      <div className="card p-4">
+        {/* هدر تقویم */}
+        <div className="flex justify-between items-center mb-4">
+          <button onClick={() => changeMonth(-1)} className="p-1 bg-surface-2 rounded-lg text-muted hover:text-primary"><ChevronRight className="w-5 h-5" /></button>
+          <div className="font-bold text-lg text-primary">{monthNames[currentMonth - 1]} {currentYear}</div>
+          <button onClick={() => changeMonth(1)} className="p-1 bg-surface-2 rounded-lg text-muted hover:text-primary"><ChevronLeft className="w-5 h-5" /></button>
+        </div>
+
+        {/* روزهای هفته */}
+        <div className="grid grid-cols-7 gap-1 text-center mb-2">
+          {weekDays.map(d => <div key={d} className="text-xs text-muted font-bold py-1">{d}</div>)}
+        </div>
+
+        {/* روزهای ماه */}
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {/* روزهای خالی اول ماه */}
+          {Array.from({ length: startDayOfWeek }).map((_, i) => <div key={`empty-${i}`} />)}
+          
+          {/* روزهای واقعی */}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const day = i + 1;
+            const gDate = jalaali.toGregorian(currentYear, currentMonth, day);
+            const dateObj = new Date(gDate.gy, gDate.gm - 1, gDate.gd);
+            const isSelected = dateObj.toDateString() === selectedDate.toDateString();
+            const isToday = dateObj.toDateString() === today.toDateString();
+
+            return (
+              <button
+                key={day}
+                onClick={() => setSelectedDate(dateObj)}
+                className={`aspect-square flex items-center justify-center rounded-lg text-sm transition
+                  ${isSelected ? 'bg-primary text-white shadow-glow-sm' : isToday ? 'bg-primary/20 text-primary font-bold' : 'text-teal-50 hover:bg-surface-2'}
+                `}
+              >
+                {day.toLocaleString('fa-IR')}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* تب‌ها */}
@@ -99,7 +151,7 @@ export default function Calendar() {
         <Plus className="w-6 h-6" />
       </button>
 
-      {showForm && <EventForm initialDate={selectedDate.toDate()} onClose={() => setShowForm(false)} />}
+      {showForm && <EventForm initialDate={selectedDate} onClose={() => setShowForm(false)} />}
     </div>
   );
 }
