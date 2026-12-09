@@ -5,7 +5,6 @@ import { Building2, Users, Eye, PhoneCall, ShieldCheck, TrendingUp, Megaphone, A
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard() {
-  // خواندن جداگانه جداول برای آپدیت ۱۰۰٪ دقیق
   const properties = useLiveQuery(() => db.properties.toArray()) || [];
   const customers = useLiveQuery(() => db.customers.toArray()) || [];
   const visits = useLiveQuery(() => db.visits.toArray()) || [];
@@ -13,57 +12,49 @@ export default function Dashboard() {
   const events = useLiveQuery(() => db.events.toArray()) || [];
   const ads = useLiveQuery(() => db.ads.toArray()) || [];
 
-  // محاسبات آماری
   const availableProps = properties.filter(p => p.status === 'available');
   const appraisedProps = properties.filter(p => p.isAppraised === true);
   const activeAds = ads.filter(a => a.status === 'active');
 
-  // هشدارها
   const now = Date.now();
   const fiveDays = 5 * 24 * 60 * 60 * 1000;
   const threeDays = 3 * 24 * 60 * 60 * 1000;
   const oldProps = availableProps.filter(p => (now - (p.lastActivityAt || p.createdAt)) > fiveDays);
   const oldCusts = customers.filter(c => (now - (c.lastContactAt || c.createdAt)) > threeDays);
 
-  // محاسبه نمودار با useMemo (بهینه و همیشه آپدیت)
+  // محاسبه نمودار با useMemo
   const chartData = useMemo(() => {
     const last7Days = [];
     const today = new Date();
     
-    // ساخت ۷ روز اخیر
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      // فرمت تاریخ به صورت Y-M-D برای تطبیق دقیق
       const dateString = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
       const dayName = new Intl.DateTimeFormat('fa-IR', { weekday: 'narrow' }).format(d);
       last7Days.push({ dateString, name: dayName, فعالیت: 0 });
     }
 
-    // تابعی برای تبدیل زمان میلی‌ثانیه به رشته تاریخ
     const getDateString = (timestamp: number) => {
       const d = new Date(timestamp);
       return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     };
 
-    // اضافه کردن آمار بازدیدها
     visits.forEach(v => {
       const day = last7Days.find(d => d.dateString === getDateString(v.date));
       if (day) day.فعالیت++;
     });
-    // اضافه کردن آمار تماس‌ها
     calls.forEach(c => {
       const day = last7Days.find(d => d.dateString === getDateString(c.date));
       if (day) day.فعالیت++;
     });
-    // اضافه کردن آمار تقویم
     events.forEach(e => {
       const day = last7Days.find(d => d.dateString === getDateString(e.date));
       if (day) day.فعالیت++;
     });
 
     return last7Days;
-  }, [visits, calls, events]); // هر وقت این ۳ جدول تغییر کنن، نمودار آپدیت میشه
+  }, [visits, calls, events]);
 
   return (
     <div className="space-y-4 pb-20">
@@ -72,7 +63,6 @@ export default function Dashboard() {
         <p className="text-muted text-sm mt-1">خلاصه عملکرد شما</p>
       </header>
 
-      {/* هشدارهای پیگیری */}
       {(oldProps.length > 0 || oldCusts.length > 0) && (
         <div className="card p-4 border border-danger/30 bg-danger/5 mb-2">
           <h2 className="font-bold text-danger mb-3 flex items-center gap-2"><AlertCircle className="w-5 h-5" /> نیاز به پیگیری فوری</h2>
@@ -93,7 +83,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* آمار کلی */}
       <div className="grid grid-cols-2 gap-3">
         <div className="card p-3 flex items-center gap-3 border-l-4 border-primary">
           <div className="bg-primary/20 p-2 rounded-xl text-primary"><Building2 className="w-5 h-5" /></div>
@@ -128,7 +117,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* نمودار */}
       <div className="card p-4 mt-2">
         <h2 className="font-bold text-teal-50 flex items-center gap-2 mb-4"><TrendingUp className="w-5 h-5 text-primary" /> مجموع فعالیت‌های ۷ روز اخیر</h2>
         <div className="h-48 w-full" dir="ltr">
