@@ -11,7 +11,6 @@ interface Props {
 }
 
 export default function EventForm({ initialDate, linkedId, linkedType, defaultTitle, onClose }: Props) {
-  // تنظیم تاریخ پیش‌فرض بر اساس روزی که در تقویم انتخاب شده
   const defaultDate = initialDate || new Date();
   const dateStrInit = `${defaultDate.getFullYear()}-${String(defaultDate.getMonth() + 1).padStart(2, '0')}-${String(defaultDate.getDate()).padStart(2, '0')}`;
   
@@ -43,10 +42,10 @@ export default function EventForm({ initialDate, linkedId, linkedType, defaultTi
         createdAt: Date.now()
       });
       
-      alert('رویداد با موفقیت در تقویم ثبت شد.');
+      alert('رویداد با موفقیت ثبت شد.');
       onClose();
     } catch (error) {
-      alert('خطا در ذخیره رویداد!');
+      alert('خطا در ذخیره!');
     } finally {
       setIsSaving(false);
     }
